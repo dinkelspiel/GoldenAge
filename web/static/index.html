@@ -1,156 +1,383 @@
 <!doctype html>
-<html>
+<html lang="en">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Pack.png SMP</title>
+        <meta
+            name="description"
+            content="A beta 1.7.3 minecraft server on the iconic seed"
+        />
+        <meta name="color-scheme" content="dark" />
+        <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235fae3f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z'/%3E%3Cpath d='m3.3 7 8.7 5 8.7-5M12 22V12'/%3E%3C/svg%3E"
+        />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&display=swap"
+        />
         <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
+        <style type="text/tailwindcss">
+            @theme inline {
+                --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui,
+                    sans-serif;
+                --color-page: var(--page);
+                --color-tile: var(--tile);
+                --color-ink: var(--ink);
+                --color-muted: var(--muted);
+                --color-line: var(--line);
+                --color-brand: #5fae3f;
+            }
+
+            :root {
+                color-scheme: dark;
+                --page: #0f0f0f;
+                --tile: #1f1f1f;
+                --ink: #ffffff;
+                --muted: #a3a3a3;
+                --line: #333333;
+                --invert: #efefef;
+                --invert-ink: #000000;
+                --invert-muted: #5c5c5c;
+            }
+
+            ::selection {
+                background: #5fae3f;
+                color: #000;
+            }
+
+            :focus-visible {
+                outline: 2px solid var(--ink);
+                outline-offset: 3px;
+            }
+
+            @utility tile {
+                @apply relative min-w-0 overflow-hidden rounded-3xl bg-tile p-6 md:p-8;
+            }
+        </style>
     </head>
-    <body
-        class="from-neutral-900 p-6 to-neutral-950 bg-radial w-[100dvw] min-h-[100dvh] flex justify-center items-center text-white"
-    >
+    <body class="min-h-dvh bg-page font-sans text-ink antialiased">
         <main
-            class="grid gap-16 md:grid-cols-2 lg:min-w-[1024px] 2xl:min-w-[1520px]"
+            class="mx-auto grid max-w-[1240px] grid-cols-2 gap-3 p-3 md:grid-cols-12 md:gap-4 md:p-6 lg:py-10"
         >
-            <div class="flex flex-col gap-3 justify-center">
-                <div class="flex flex-col gap-6">
-                    <svg
-                        class="stroke-neutral-400 size-[128px] 2xl:size-[148px]"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        class="lucide lucide-box-icon lucide-box"
-                    >
-                        <path
-                            d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
-                        />
-                        <path d="m3.3 7 8.7 5 8.7-5" />
-                        <path d="M12 22V12" />
-                    </svg>
+            <section
+                class="tile col-span-2 flex flex-col justify-between gap-16 md:col-span-8 lg:p-10"
+            >
+                <svg
+                    class="size-12 stroke-brand"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+                    />
+                    <path d="m3.3 7 8.7 5 8.7-5" />
+                    <path d="M12 22V12" />
+                </svg>
+                <div>
                     <h1
-                        class="font-semibold tracking-tight flex gap-2 text-4xl 2xl:text-5xl leading-[1.5] items-center"
+                        class="text-5xl leading-none font-semibold tracking-[-0.035em] sm:text-6xl lg:text-7xl"
                     >
                         Pack.png SMP
                     </h1>
-                </div>
-                <div class="text-md 2xl:text-xl font-medium text-neutral-400">
-                    A beta 1.7.3 minecraft server on the iconic seed<br />
-                    <i>goldenage.keii.dev</i>
-                </div>
-            </div>
-            <div class="grid grid-cols-4 gap-6">
-                <div
-                    class="rounded-xl col-span-4 border border-neutral-800 border-opacity-50 bg-neutral-800 shadow"
-                >
-                    <div class="flex flex-col space-y-1.5 p-6">
-                        <h2
-                            class="font-semibold leading-none tracking-tight text-neutral-400"
+                    <p
+                        class="mt-5 max-w-[34ch] text-lg text-pretty text-muted md:text-xl"
+                    >
+                        A beta 1.7.3 minecraft server on the iconic seed
+                    </p>
+                    <div class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+                        <button
+                            id="copyAddress"
+                            type="button"
+                            class="h-12 min-w-40 cursor-pointer rounded-xl bg-ink px-5 font-semibold text-tile transition-opacity hover:opacity-80 active:opacity-70"
                         >
-                            Max Player Count
-                        </h2>
-                    </div>
-                    <div class="flex flex-col space-y-1.5 p-6">
-                        <canvas id="maxPlayerChart"></canvas>
-                        <script defer>
-                            const ctx1 =
-                                document.getElementById("maxPlayerChart");
-
-                            const init1 = async () => {
-                                const data = (
-                                    await (
-                                        await fetch(
-                                            "https://goldenage.keii.dev/api/servers/1/statistics/max-player-count",
-                                        )
-                                    ).json()
-                                )["data"];
-
-                                new Chart(ctx1, {
-                                    type: "line",
-                                    data: {
-                                        labels: data.map((row) =>
-                                            new Date(row.Date).toDateString(),
-                                        ),
-                                        datasets: [
-                                            {
-                                                label: "Max Player Count",
-                                                data: data.map(
-                                                    (row) => row.MaxPlayerCount,
-                                                ),
-                                                borderWidth: 1,
-                                            },
-                                        ],
-                                    },
-                                    options: {
-                                        scales: {
-                                            y: {
-                                                beginAtZero: true,
-                                            },
-                                        },
-                                    },
-                                });
-                            };
-                            init1();
-                        </script>
-                    </div>
-                </div>
-                <div
-                    class="rounded-xl col-span-4 border border-neutral-800 border-opacity-50 bg-neutral-800 shadow"
-                >
-                    <div class="flex flex-col space-y-1.5 p-6">
-                        <h2
-                            class="font-semibold leading-none tracking-tight text-neutral-400"
+                            Copy address
+                        </button>
+                        <span id="address" class="text-lg font-medium"
+                            >goldenage.keii.dev</span
                         >
-                            Player Count (Past 48 hours)
-                        </h2>
-                    </div>
-                    <div class="flex flex-col space-y-1.5 p-6">
-                        <canvas id="playerChart"></canvas>
-                        <script defer>
-                            const ctx2 = document.getElementById("playerChart");
-
-                            const init2 = async () => {
-                                const data = (
-                                    await (
-                                        await fetch(
-                                            "https://goldenage.keii.dev/api/servers/1/statistics/player-count",
-                                        )
-                                    ).json()
-                                )["data"];
-
-                                new Chart(ctx2, {
-                                    type: "line",
-                                    data: {
-                                        labels: data.map((row) =>
-                                            new Date(row.Date).toDateString(),
-                                        ),
-                                        datasets: [
-                                            {
-                                                label: "Max Player Count",
-                                                data: data.map(
-                                                    (row) => row.PlayerCount,
-                                                ),
-                                                borderWidth: 1,
-                                            },
-                                        ],
-                                    },
-                                    options: {
-                                        scales: {
-                                            y: {
-                                                beginAtZero: true,
-                                            },
-                                        },
-                                    },
-                                });
-                            };
-                            init2();
-                        </script>
                     </div>
                 </div>
-            </div>
+            </section>
+
+            <section
+                class="tile flex flex-col justify-between gap-6 md:col-span-4"
+            >
+                <h2 class="font-semibold tracking-tight lg:text-xl">
+                    Latest hour
+                </h2>
+                <div>
+                    <p
+                        id="latestCount"
+                        class="text-6xl leading-none font-semibold tracking-[-0.035em]"
+                    >
+                        –
+                    </p>
+                    <p id="latestDate" class="mt-3 text-muted">Loading</p>
+                </div>
+            </section>
+
+            <section
+                class="tile flex flex-col justify-between gap-6 md:col-span-4 lg:col-span-3"
+            >
+                <h2 class="font-semibold tracking-tight lg:text-xl">
+                    Busiest hour, past year
+                </h2>
+                <div>
+                    <p
+                        id="recordCount"
+                        class="text-6xl leading-none font-semibold tracking-[-0.035em]"
+                    >
+                        –
+                    </p>
+                    <p id="recordDate" class="mt-3 text-muted">Loading</p>
+                </div>
+            </section>
+
+            <section class="tile col-span-2 md:col-span-8 lg:col-span-9">
+                <h2 class="text-xl font-semibold tracking-tight">
+                    Past 48 hours
+                </h2>
+                <p class="mt-1 text-muted">Players seen each hour</p>
+                <div id="playerChart" class="mt-6 h-64 w-full lg:h-72"></div>
+            </section>
+
+            <section class="tile col-span-2 md:col-span-12">
+                <h2 class="text-xl font-semibold tracking-tight">Past year</h2>
+                <p class="mt-1 text-muted">Busiest hour of each week</p>
+                <div id="maxPlayerChart" class="mt-6 h-56 w-full lg:h-64"></div>
+            </section>
         </main>
+
+        <script>
+            // Copy address
+            const copyButton = document.getElementById("copyAddress");
+            const address = document.getElementById("address");
+            let copyTimeout;
+            copyButton.addEventListener("click", async () => {
+                try {
+                    await navigator.clipboard.writeText(address.textContent);
+                    copyButton.textContent = "Copied";
+                } catch {
+                    // No clipboard access, select it so it can be copied by hand
+                    getSelection().selectAllChildren(address);
+                    copyButton.textContent = "Press Ctrl+C";
+                }
+                clearTimeout(copyTimeout);
+                copyTimeout = setTimeout(() => {
+                    copyButton.textContent = "Copy address";
+                }, 2000);
+            });
+
+            // Statistics
+            const API = "https://goldenage.keii.dev/api/servers/1/statistics";
+            const DAY = 24 * 60 * 60 * 1000;
+            const BRAND = "#5fae3f";
+
+            // Days are grouped by utc date, showing them in local time would
+            // shift them
+            const dayFormat = new Intl.DateTimeFormat(undefined, {
+                dateStyle: "medium",
+                timeZone: "UTC",
+            });
+            const hourFormat = new Intl.DateTimeFormat(undefined, {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+
+            // Returns [time, value] pairs in chronological order, or null if the
+            // request failed
+            const loadPoints = async (endpoint, field) => {
+                try {
+                    const response = await fetch(`${API}/${endpoint}`);
+                    if (!response.ok) throw new Error(response.statusText);
+                    // The api returns null when there are no statistics
+                    return ((await response.json()).data ?? [])
+                        .map((row) => [Date.parse(row.Date), row[field]])
+                        .sort((a, b) => a[0] - b[0]);
+                } catch (error) {
+                    console.error(`Failed loading ${endpoint}`, error);
+                    return null;
+                }
+            };
+
+            const emptyMessage = (points) =>
+                points ? "No data yet" : "Couldn't load statistics";
+
+            // A year of daily values is too noisy to read, so keep the highest
+            // value of each week (starting on monday)
+            const weeklyMax = (points) => {
+                const weeks = new Map();
+                for (const [time, value] of points) {
+                    const weekday = (new Date(time).getUTCDay() + 6) % 7;
+                    const week = time - weekday * DAY;
+                    weeks.set(week, Math.max(weeks.get(week) ?? 0, value));
+                }
+                return [...weeks];
+            };
+
+            const showStat = (name, points, pick, format) => {
+                const count = document.getElementById(`${name}Count`);
+                const date = document.getElementById(`${name}Date`);
+                if (!points?.length) {
+                    date.textContent = emptyMessage(points);
+                    return;
+                }
+                const [time, value] = points.reduce(pick);
+                count.textContent = value;
+                date.textContent = format.format(time);
+            };
+
+            const barSeries = () => ({
+                type: "bar",
+                barWidth: "70%",
+                barMaxWidth: 24,
+                itemStyle: { color: BRAND, borderRadius: [4, 4, 0, 0] },
+            });
+
+            const lineSeries = (color) => ({
+                type: "line",
+                smooth: 0.4,
+                smoothMonotone: "x",
+                showSymbol: false,
+                symbol: "circle",
+                symbolSize: 12,
+                itemStyle: {
+                    color: BRAND,
+                    borderColor: color("tile"),
+                    borderWidth: 2,
+                },
+                lineStyle: { color: BRAND, width: 2.5 },
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: `${BRAND}40` },
+                        { offset: 1, color: `${BRAND}05` },
+                    ]),
+                },
+                emphasis: { lineStyle: { width: 2.5 } },
+            });
+
+            const createChart = ({ id, points, series, utc, formatDate }) => {
+                const element = document.getElementById(id);
+                if (!points?.length) {
+                    element.className +=
+                        " flex items-center justify-center text-muted";
+                    element.textContent = emptyMessage(points);
+                    return;
+                }
+
+                const chart = echarts.init(element, null, { renderer: "svg" });
+
+                const styles = getComputedStyle(document.documentElement);
+                const color = (name) =>
+                    styles.getPropertyValue(`--${name}`).trim();
+                const axisLabel = { color: color("muted"), fontSize: 13 };
+
+                chart.setOption({
+                    useUTC: utc,
+                    animationDuration: 600,
+                    textStyle: {
+                        fontFamily: getComputedStyle(element).fontFamily,
+                    },
+                    aria: { enabled: true },
+                    grid: {
+                        left: 0,
+                        right: 12,
+                        top: 12,
+                        bottom: 4,
+                        containLabel: true,
+                    },
+                    xAxis: {
+                        type: "time",
+                        axisLine: { lineStyle: { color: color("line") } },
+                        axisTick: { show: false },
+                        splitLine: { show: false },
+                        splitNumber: 5,
+                        axisLabel: {
+                            ...axisLabel,
+                            margin: 14,
+                            hideOverlap: true,
+                            formatter: {
+                                year: "{yyyy}",
+                                month: "{MMM}",
+                                day: "{MMM} {d}",
+                                hour: "{HH}:{mm}",
+                                minute: "{HH}:{mm}",
+                            },
+                        },
+                    },
+                    yAxis: {
+                        type: "value",
+                        min: 0,
+                        minInterval: 1,
+                        splitNumber: 4,
+                        axisLabel,
+                        splitLine: { lineStyle: { color: color("line") } },
+                    },
+                    tooltip: {
+                        trigger: "axis",
+                        confine: true,
+                        backgroundColor: color("invert"),
+                        borderWidth: 0,
+                        padding: [10, 14],
+                        textStyle: {
+                            color: color("invert-ink"),
+                            fontSize: 14,
+                        },
+                        extraCssText: "border-radius: 12px;",
+                        axisPointer: {
+                            lineStyle: {
+                                color: color("muted"),
+                                type: "solid",
+                            },
+                        },
+                        formatter: ([{ value: [time, count] }]) =>
+                            `<div style="color:${color("invert-muted")}">${formatDate(time)}</div>` +
+                            `<b>${count} ${count === 1 ? "player" : "players"}</b>`,
+                    },
+                    series: [{ ...series(color), data: points }],
+                });
+                new ResizeObserver(() => chart.resize()).observe(element);
+            };
+
+            loadPoints("player-count", "PlayerCount").then((points) => {
+                showStat("latest", points, (_, point) => point, hourFormat);
+                createChart({
+                    id: "playerChart",
+                    points,
+                    series: lineSeries,
+                    utc: false,
+                    formatDate: (time) => hourFormat.format(time),
+                });
+            });
+
+            loadPoints("max-player-count", "MaxPlayerCount").then((points) => {
+                showStat(
+                    "record",
+                    points,
+                    (best, point) => (point[1] > best[1] ? point : best),
+                    dayFormat,
+                );
+                createChart({
+                    id: "maxPlayerChart",
+                    points: points && weeklyMax(points),
+                    series: barSeries,
+                    utc: true,
+                    formatDate: (time) => `Week of ${dayFormat.format(time)}`,
+                });
+            });
+        </script>
     </body>
 </html>
