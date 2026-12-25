@@ -13,6 +13,9 @@ const CURVE = Float32Array.from({ length: 16 }, (_, l) => ((l / 15) / ((1 - l / 
 const SHADOW = 0.22; // what an opaque block contributes to a corner
 
 const ids = new Uint8Array(CELLS), aux = new Uint8Array(CELLS), cls = new Uint8Array(CELLS), bright = new Float32Array(CELLS);
+// Found on the way: the highest and lowest cell of each column that isn't air or hidden ground, and where fluids and shapes are
+const topOf = new Uint8Array(N * N), lowOf = new Uint8Array(N * N), wet = new Uint8Array(H);
+let found = [];
 
 class Quads {
     constructor() {
@@ -57,22 +60,33 @@ function decode(raw) {
 // Fills in the class and brightness of every cell and returns the range of heights where something happens
 function classify(level) {
     let low = H, high = 0;
-    for (let i = 0; i < CELLS; i++) {
-        const id = ids[i], a = aux[i];
-        let c, b;
-        if (id === 0) {
-            c = a === 0 ? HIDDEN : a === 255 ? VOID : AIR;
-            b = a === 0 ? SHADOW : a === 255 ? 1 : CURVE[a];
-        } else {
-            c = CLASS[id];
-            b = c === OPAQUE ? SHADOW : CURVE[a >> 4];
-            if (level > 0 && c === SHAPE && !COARSE_HEIGHT[id]) c = AIR;
-            const y = i & 127;
-            if (y < low) low = y;
-            if (y > high) high = y;
+    wet.fill(0);
+    found = [];
+    for (let column = 0, i = 0; column < N * N; column++) {
+        let top = 0, bottom = H;
+        for (let y = 0; y < H; y++, i++) {
+            const id = ids[i], a = aux[i];
+            let c, b;
+            if (id === 0) {
+                c = a === 0 ? HIDDEN : a === 255 ? VOID : AIR;
+                b = a === 0 ? SHADOW : a === 255 ? 1 : CURVE[a];
+            } else {
+                c = CLASS[id];
+                b = c === OPAQUE ? SHADOW : CURVE[a >> 4];
+                if (y < low) low = y;
+                if (y > high) high = y;
+                if (c === SHAPE) {
+                    if (level > 0 && !COARSE_HEIGHT[id]) c = AIR;
+                    else found.push(i);
+                } else if (c === WATER || c === LAVA || c === ICE) wet[y] = 1;
+            }
+            if (c !== HIDDEN && y < bottom) bottom = y;
+            if (c !== AIR && c !== VOID) top = y;
+            cls[i] = c;
+            bright[i] = b;
         }
-        cls[i] = c;
-        bright[i] = b;
+        topOf[column] = top;
+        lowOf[column] = bottom;
     }
     return [Math.max(0, low - 1), Math.min(H - 1, high)];
 }
@@ -103,7 +117,7 @@ function plane(face, slice, width, rows, size, out, used) {
                 }
             }
             for (let j = 0; j < h; j++) keys.fill(EMPTY, (v + j) * width + u, (v + j) * width + u + w);
-            emit(face, slice, u, v, w, h, key >>> 24, [c00 / 63, c10 / 63, c11 / 63, c01 / 63], size, out);
+            emit(face, slice, u, v, w, h, key >>> 24, c00 / 63, c10 / 63, c11 / 63, c01 / 63, size, out);
             u += w - 1;
         }
     }
@@ -111,28 +125,29 @@ function plane(face, slice, width, rows, size, out, used) {
 const EMPTY = 0xffffffff;
 
 // Corner order is (u,v) (u+w,v) (u+w,v+h) (u,v+h), where for sides u is horizontal and v is up, for tops u is x and v is z
-function emit(face, slice, u, v, w, h, layer, shade, size, out) {
-    const p = [];
-    const U0 = u * 16, U1 = (u + w) * 16, V0 = v * 16, V1 = (v + h) * 16, S = slice * 16, t = 16 * Math.min(size, 8); // more would overflow, and nobody can tell
-    const tu0 = u * t, tu1 = (u + w) * t;
-    switch (face) {
-        case EAST: p.push([S + 16, V0, U0, -tu0, -V0], [S + 16, V0, U1, -tu1, -V0], [S + 16, V1, U1, -tu1, -V1], [S + 16, V1, U0, -tu0, -V1]); break;
-        case WEST: p.push([S, V0, U0, tu0, -V0], [S, V0, U1, tu1, -V0], [S, V1, U1, tu1, -V1], [S, V1, U0, tu0, -V1]); break;
-        case SOUTH: p.push([U0, V0, S + 16, tu0, -V0], [U1, V0, S + 16, tu1, -V0], [U1, V1, S + 16, tu1, -V1], [U0, V1, S + 16, tu0, -V1]); break;
-        case NORTH: p.push([U0, V0, S, -tu0, -V0], [U1, V0, S, -tu1, -V0], [U1, V1, S, -tu1, -V1], [U0, V1, S, -tu0, -V1]); break;
-        default: {
-            const y = S + (face === UP ? 16 : 0), tv0 = v * t, tv1 = (v + h) * t;
-            p.push([U0, y, V0, tu0, tv0], [U1, y, V0, tu1, tv0], [U1, y, V1, tu1, tv1], [U0, y, V1, tu0, tv1]);
-        }
+const PX = new Int32Array(4), PY = new Int32Array(4), PZ = new Int32Array(4), PU = new Int32Array(4), PV = new Int32Array(4);
+function put(i, x, y, z, u, v) {
+    PX[i] = x; PY[i] = y; PZ[i] = z; PU[i] = u; PV[i] = v;
+}
+
+function emit(face, slice, u, v, w, h, layer, a, b, c, d, size, out) {
+    const U0 = u * 16, U1 = (u + w) * 16, V0 = v * 16, V1 = (v + h) * 16, t = 16 * Math.min(size, 8); // more would overflow, and nobody can tell
+    const tu0 = u * t, tu1 = (u + w) * t, S = slice * 16 + (face === EAST || face === SOUTH || face === UP ? 16 : 0);
+    if (face === EAST || face === WEST) {
+        const s = face === EAST ? -1 : 1;
+        put(0, S, V0, U0, s * tu0, -V0); put(1, S, V0, U1, s * tu1, -V0); put(2, S, V1, U1, s * tu1, -V1); put(3, S, V1, U0, s * tu0, -V1);
+    } else if (face === SOUTH || face === NORTH) {
+        const s = face === NORTH ? -1 : 1;
+        put(0, U0, V0, S, s * tu0, -V0); put(1, U1, V0, S, s * tu1, -V0); put(2, U1, V1, S, s * tu1, -V1); put(3, U0, V1, S, s * tu0, -V1);
+    } else {
+        const tv0 = v * t, tv1 = (v + h) * t;
+        put(0, U0, S, V0, tu0, tv0); put(1, U1, S, V0, tu1, tv0); put(2, U1, S, V1, tu1, tv1); put(3, U0, S, V1, tu0, tv1);
     }
     // Counter-clockwise from outside
-    const order = face === EAST || face === UP || face === NORTH ? [0, 3, 2, 1] : [0, 1, 2, 3];
+    const way = face === EAST || face === UP || face === NORTH ? 3 : 1;
     // Split along the brighter diagonal, or corners look bent
-    const turn = shade[0] + shade[2] < shade[1] + shade[3] ? 1 : 0;
-    for (let i = 0; i < 4; i++) {
-        const c = order[(i + turn) & 3];
-        out.vertex(p[c][0], p[c][1], p[c][2], p[c][3], p[c][4], layer, shade[c]);
-    }
+    let k = a + c < b + d ? 1 : 0;
+    for (let i = 0; i < 4; i++, k = (k + way) & 3) out.vertex(PX[k], PY[k], PZ[k], PU[k], PV[k], layer, k === 0 ? a : k === 1 ? b : k === 2 ? c : d);
 }
 
 // The four corners of a face, each lit by the four cells that meet there, in the order of emit
@@ -173,7 +188,13 @@ function cubes(level, low, high, fill) {
             usedRows.fill(0);
             keys.fill(EMPTY, 0, rows * 64);
             for (let u = 0; u < 64; u++) {
-                const from = vertical ? 0 : high, to = vertical ? 63 : low;
+                let from = 0, to = 63;
+                if (side) {
+                    // Between the top of the column and the lowest place where it or its neighbour is open
+                    const column = (base + u * du) >> 7;
+                    from = topOf[column];
+                    to = border ? low : Math.max(low, Math.min(lowOf[column], lowOf[column + (step >> 7)]));
+                }
                 let above = fill, depth = 99; // the look of the block above, for hidden cells
                 for (let v = from; vertical ? v <= to : v >= to; vertical ? v++ : v--) {
                     const i = base + u * du + v * dv;
@@ -216,10 +237,11 @@ function cubes(level, low, high, fill) {
                     let key;
                     if (plain) {
                         const b = n === VOID || n === OPAQUE || n === HIDDEN ? 1 : bright[j];
-                        const q = b * light;
+                        const q = (smoothSides ? b : b > 0.45 ? 1 : 0.35) * light;
                         key = pack(layer, q, q, q, q);
                     } else if (side && !smoothSides) {
-                        const q = (n === VOID ? 1 : bright[j]) * light;
+                        // Two steps of light are enough from here, and make for larger faces
+                        const q = (n === VOID || bright[j] > 0.45 ? 1 : 0.35) * light;
                         key = pack(layer, q, q, q, q);
                     } else if (top) key = pack(layer, light, light, light, light);
                     else {
@@ -252,12 +274,12 @@ function inland(low, size, fill) {
     if (low === 0) return;
     for (const face of [EAST, WEST, SOUTH, NORTH]) {
         const along = face === EAST || face === WEST ? SZ : SX, across = face === EAST || face === WEST ? SX : SZ;
-        const shade = Array(4).fill(FACE_LIGHT[face]);
+        const light = FACE_LIGHT[face];
         for (let s = 0; s < 64; s++) {
             if (face === EAST || face === SOUTH ? s === 63 : s === 0) continue;
             for (let u = 0; u < 64; u++) {
                 const i = (s + 1) * across + (u + 1) * along;
-                if (cls[i] !== VOID && cls[i + STEP[face]] === VOID) emit(face, s, u, 0, 1, low, fill, shade, size, solid);
+                if (cls[i] !== VOID && cls[i + STEP[face]] === VOID) emit(face, s, u, 0, 1, low, fill, light, light, light, light, size, solid);
             }
         }
     }
@@ -321,6 +343,7 @@ function fluids(level, low, high) {
     const size = 1 << level, t = 16 * Math.min(size, 8);
     const open = (c) => c === AIR || c === SHAPE || c === LEAVES || c === GLASS || c === ICE || c === WATER || c === LAVA;
     for (let y = low; y <= high; y++) {
+        if (!wet[y]) continue;
         // Still surfaces are one flat sheet and get merged
         let any = false;
         keys.fill(EMPTY, 0, 64 * 64);
@@ -673,35 +696,23 @@ function turned(c, s, x0, y0, z0, x1, y1, z1, layer) {
     quad(layer, 1, at(x0, y1, z0, 0, 0), at(x0, y1, z1, 0, 2), at(x1, y1, z1, w, 2), at(x1, y1, z0, w, 0), true);
 }
 
-function shapes(level, low, high, tileX, tileZ) {
-    for (let x = 0; x < 64; x++) {
-        for (let z = 0; z < 64; z++) {
-            const col = (x + 1) * SX + (z + 1) * SZ;
-            for (let y = low; y <= high; y++) {
-                const i = col + y;
-                if (cls[i] !== SHAPE) continue;
-                const id = ids[i], m = aux[i] & 15;
-                // A shape that keeps no light of its own is as bright as the air above it
-                shine = Math.max(bright[i], y < H - 1 && cls[i + 1] !== OPAQUE && cls[i + 1] !== HIDDEN ? bright[i + 1] : 0);
-                ox = x * 16; oy = y * 16; oz = z * 16;
-                if (level === 0) SHAPES[id]?.(m, i, tileX * 64 + x, tileZ * 64 + z);
-                else box(0, 0, 0, 16, COARSE_HEIGHT[id], 16, (f) => cubeLayer(id, m, f), covered(i, COARSE_HEIGHT[id]));
-            }
-        }
+function shapes(level, tileX, tileZ) {
+    for (const i of found) {
+        const x = Math.floor(i / SX) - 1, z = Math.floor((i % SX) / SZ) - 1, y = i & 127;
+        if (x < 0 || z < 0 || x > 63 || z > 63) continue;
+        const id = ids[i], m = aux[i] & 15;
+        // A shape that keeps no light of its own is as bright as the air above it
+        shine = Math.max(bright[i], y < H - 1 && cls[i + 1] !== OPAQUE && cls[i + 1] !== HIDDEN ? bright[i + 1] : 0);
+        ox = x * 16; oy = y * 16; oz = z * 16;
+        if (level === 0) SHAPES[id]?.(m, i, tileX * 64 + x, tileZ * 64 + z);
+        else box(0, 0, 0, 16, COARSE_HEIGHT[id], 16, (f) => cubeLayer(id, m, f), covered(i, COARSE_HEIGHT[id]));
     }
 }
 
-// The highest thing in each column that one could stand on, for the camera
+// The highest thing in each column, for the camera
 function tops() {
     const out = new Uint8Array(64 * 64);
-    for (let x = 0; x < 64; x++) {
-        for (let z = 0; z < 64; z++) {
-            const col = (x + 1) * SX + (z + 1) * SZ;
-            let y = H - 1;
-            while (y > 0 && (cls[col + y] === AIR || cls[col + y] === VOID)) y--;
-            out[x * 64 + z] = y + 1;
-        }
-    }
+    for (let x = 0; x < 64; x++) for (let z = 0; z < 64; z++) out[x * 64 + z] = topOf[(x + 1) * N + z + 1] + 1;
     return out;
 }
 
@@ -714,7 +725,7 @@ async function load({ url, level, x, z, nether }) {
     if (high >= low) {
         cubes(level, low, high, L(nether ? 103 : 1));
         fluids(level, low, high);
-        shapes(level, low, high, x, z);
+        shapes(level, x, z);
     }
     return { solid: solid.take(), clear: clear.take(), tops: tops(), size: raw.length };
 }
