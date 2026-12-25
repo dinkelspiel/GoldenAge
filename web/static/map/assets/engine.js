@@ -73,21 +73,34 @@ export class Engine {
     }
 
     // Flies to a player and stays with them until the camera is moved by hand
-    visit(name) {
-        const yaw = this.controls.pose.yaw, pitch = -0.5, away = 14;
+    visit(name, again = false) {
+        const away = 14;
         let last = this.players.position(name);
         if (!last) return false;
-        this.controls.follow = {
-            last, where: () => this.players.position(name),
-        };
+        const { yaw, pitch } = this.sight(last, away);
+        this.controls.follow = { last, where: () => this.players.position(name) };
         this.controls.fly(() => {
             last = this.players.position(name) ?? last;
-            this.controls.follow && (this.controls.follow.last = last.clone());
+            if (this.controls.follow) this.controls.follow.last = last.clone();
             const focus = last.clone();
             focus.y += 1.4;
             return { at: focus.addScaledVector(lookAlong(yaw, pitch), -away), yaw, pitch };
         }, away);
+        // On arrival the ground is known in detail, and may turn out to be in the way
+        if (!again) this.controls.onarrive = () => this.sight(last, away).yaw === yaw || this.visit(name, true);
         return true;
+    }
+
+    // A direction from which a place isn't behind a hill, as close as possible to the present one
+    sight(place, away) {
+        const now = this.controls.pose.yaw, eye = place.clone();
+        eye.y += 1.6;
+        for (const pitch of [-0.5, -0.9, -1.3]) {
+            for (const turn of [0, 0.5, -0.5, 1, -1, 1.7, -1.7, 2.4, -2.4, Math.PI]) {
+                if (!this.terrain.hit(eye, lookAlong(now + turn, pitch).negate(), away)) return { yaw: now + turn, pitch };
+            }
+        }
+        return { yaw: now, pitch: -0.5 }; // below the ground
     }
 
     // Where something in the world is on the screen, in CSS pixels

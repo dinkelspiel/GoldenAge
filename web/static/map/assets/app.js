@@ -171,11 +171,11 @@ Alpine.data("map", () => ({
 
     stop() {
         this.following = null;
-        engine.controls.follow = null;
+        engine.controls.follow = engine.controls.onarrive = null;
     },
 
     overview() {
-        this.following = null;
+        this.stop();
         engine.overview();
     },
 

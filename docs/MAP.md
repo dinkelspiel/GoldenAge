@@ -120,21 +120,33 @@ state and never deletes tiles.
 
 ## Drawing
 
+Files in `web/static/map/assets`: `app.js` (interface, Alpine.js), `engine.js` (the loop), `terrain.js` (which tiles,
+loading and forgetting), `mesher.js` (worker: tile to triangles), `blocks.js` (textures and classes of blocks),
+`textures.js`, `sky.js`, `players.js`, `camera.js`. There is no build step.
+
 - **Workers** fetch, decode and mesh. Faces with equal texture, light and occlusion are merged. Vertices are 12 bytes
-  with a shared index buffer; one draw call per tile for solid and cut-out, one for water.
+  with a shared index buffer and go straight to the graphics card, without a copy in the page; one draw call per tile
+  for solid and cut-out, one for water.
+- **Light** is beta's: a fixed brightness for each side of a block, its curve for sky light, and for every corner the
+  average of the four cells that meet there. The cells come from the tile, so nothing about light is sent extra.
 - **Coarse levels.** A picked column stands beside columns it never touched, so its sides are mostly hidden
   cells. From level 1 they are drawn as solid, in the colour of the block above, not black. From level 2 a side is
-  one face per material without occlusion per block, and plants are left out.
-- **Choosing levels.** A quadtree over the manifest. A tile splits when its cells are wider than about 3 CSS
-  pixels; the canvas resolution is capped. A tile is replaced only when everything that replaces it is loaded, in both directions. Level 5
-  always stays loaded. Other meshes live in a least recently used cache with a byte budget; a tile that is on
-  screen is never dropped, instead the threshold rises when the budget is too small.
+  one face per material without occlusion per block. Plants, torches, rails and other small shapes are left out from level 1, and leaves are solid.
+- **Choosing levels.** A quadtree over the manifest. A tile splits when its cells are wider than 3 CSS
+  pixels, 4 on small screens; the canvas has at most 1.5 (small screens: 2) pixels per CSS pixel, and fewer when frames
+  take too long. A tile is replaced only when everything that replaces it is loaded, in both directions. Level 5
+  always stays loaded. Other meshes live in a least recently used cache of 320 MB, 128 MB on small screens, and leave it after a
+  minute without use; a tile that is on screen is never dropped, instead the threshold rises when the budget is too small.
 - **Cracks.** Neighbours at different levels have different heights along the shared edge. On its four borders every tile
   gives each opaque or hidden cell a face, down to y=0: the normal one where the neighbour is lit air, otherwise
   a plain wall. Between equal neighbours the walls are inside the ground and never seen. The same walls make the cut
   edge where the world, or a chunk, ends.
 - **Textures** are a texture array with one layer per atlas tile: no bleeding, tiles that repeat across merged
-  faces, and mipmaps that end in the average colour, which is what coarse levels show.
+  faces, and mipmaps that end in the average colour, which is what coarse levels show. Water, lava, fire and portals are
+  made in code, as in beta. Without the client jar every tile is a plain colour with a simple outline.
+- **Clouds and haze** fade away as the camera rises, so they never cover the world from above.
+
+The address of the page holds the view (`#world/x/y/z/yaw/pitch`), so a place can be shared as a link.
 
 ## Player messages
 
@@ -183,3 +195,64 @@ Receive only; anything a browser sends beyond control frames closes the connecti
 
 A tile entry with only three numbers means that the tile is gone. `online` is false while no plugin is connected; the list is then empty. The first `players` message comes
 right after connecting. After a reconnect the browser fetches the manifest again, since it may have missed changes.
+
+## Running it
+
+Copy `web/.env.example` to `web/.env`. Paths in it are on the host; `docker-compose.yml` mounts them read-only.
+
+| In `.env` | |
+|---|---|
+| `MAP_WORLD_PATH` | the overworld's folder, the one with `region/` and `level.dat` in it |
+| `MAP_NETHER_PATH` | the nether's folder with `region/`, on a Bukkit server `world_nether/DIM-1`. Unset: no nether |
+| `MAP_CLIENT_JAR_PATH` | the beta 1.7.3 client jar. Unset: plain block colours. Mojang's files must not be committed or built into an image |
+| `MAP_SERVER_ID` | the row in `servers` whose plugin may send players, 1 by default |
+| `MAP_NETHER_CUT` | height at which the nether's roof is cut away, 64 by default |
+| `MAP_POLL_SECONDS` | how often the region files are checked, 30 by default |
+| `MAP_WORKERS` | threads for making tiles, one per CPU by default |
+| `WEB_PORT`, `MYSQL_PORT` | ports on the host |
+
+Then `docker compose up -d --build`. The volume `map` holds the tiles, 72 MB for the 383 MB world; deleting it is safe and
+costs one first start. Outside Docker the app reads `MAP_WORLD_DIR`, `MAP_NETHER_DIR`, `MAP_CLIENT_JAR`,
+`MAP_CACHE_DIR` and `PORT` instead of the paths and ports above.
+
+The site must see the same files the game server writes. If the server runs on another machine, the world has to be synchronised to
+this one; copying whole files and renaming them into place is best, but half-written files do no harm.
+
+**The nether's cut** was chosen by looking at 52, 64, 76, 88 and 100. From 76 up nearly everything is a flat red lid; at 52 most of
+what is built is gone and lava dominates. At 64 the caverns, soul sand and lava lakes are visible. The cut opens rooms that cross
+it, so lowering it shows more of what people built. A new value makes the nether's tiles again at the next start.
+
+**nginx.** Websockets need HTTP/1.1 and the upgrade headers, for both endpoints:
+
+```nginx
+location /api/map/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_read_timeout 75s;   # the site pings every 20 seconds
+}
+```
+
+with this in the `http` block:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ""      "";
+}
+```
+
+Tiles are already gzipped. HTTP/2 towards browsers helps, since the page loads a few hundred small files.
+
+**The plugin** needs `statistics.serverId` and `statistics.serverSecret`, and sends to `statistics.remote` unless `map.remote` is set.
+`map.enabled: false` turns it off. Installs without these keys get the defaults. Players use `/map`, `/map hide` and `/map show`.
+
+## Checking it
+
+| | |
+|---|---|
+| `go test ./...` in `web/` | reader, damaged chunks, the surface rule, changes, websockets; chunks are built in the tests |
+| `tools/verify_map.py` | reads every tile of a running site and compares it with the region files. Needs numpy |
+| `tools/testplayer.py` | a scripted player that joins an offline mode server |

@@ -2,7 +2,7 @@
 """Reads every map tile through the API and compares it with the region files.
 
     tools/verify_map.py http://localhost:8080 overworld path/to/world/region
-    tools/verify_map.py http://localhost:8080 nether path/to/world_nether/DIM-1/region --cut 100
+    tools/verify_map.py http://localhost:8080 nether path/to/world_nether/DIM-1/region --cut 64
 
 The rule for what may be public is written here a second time, on purpose, from docs/MAP.md and not from the Go code.
 Level 0 must match exactly: nothing extra and nothing missing. Every column of a coarser level must be

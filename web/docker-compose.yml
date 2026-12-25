@@ -4,7 +4,7 @@ services:
     image: mysql
     restart: always
     ports:
-      - 3306:3306
+      - "${MYSQL_PORT:-3306}:3306"
     environment:
       MYSQL_ROOT_PASSWORD: golden
       MYSQL_PASSWORD: golden
@@ -15,11 +15,24 @@ services:
   web:
     env_file:
     - './.env'
+    environment:
+      # Paths on this machine come from .env. What isn't set there stays off.
+      MAP_WORLD_DIR: "${MAP_WORLD_PATH:+/world}"
+      MAP_NETHER_DIR: "${MAP_NETHER_PATH:+/nether}"
+      MAP_CLIENT_JAR: "${MAP_CLIENT_JAR_PATH:+/client.jar}"
+      MAP_CACHE_DIR: /cache
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "8080:8080"
+      - "${WEB_PORT:-8080}:8080"
+    volumes:
+      - "${MAP_WORLD_PATH:-/dev/null}:/world:ro"
+      - "${MAP_NETHER_PATH:-/dev/null}:/nether:ro"
+      - "${MAP_CLIENT_JAR_PATH:-/dev/null}:/client.jar:ro"
+      - map:/cache
     restart: unless-stopped
 volumes:
   mysql: ~
+  # Tiles made from the world. Safe to delete, they are made again.
+  map: ~

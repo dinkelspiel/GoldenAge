@@ -61,7 +61,7 @@ export class Controls {
     }
 
     user() {
-        this.flight = null;
+        this.flight = this.onarrive = null;
         this.follow = null;
         this.onuser();
     }
@@ -92,7 +92,7 @@ export class Controls {
     }
 
     down(e) {
-        this.element.focus({ preventScroll: true });
+        document.activeElement?.blur(); // or the arrow keys would go to a button
         this.element.setPointerCapture(e.pointerId);
         this.user();
         this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -257,7 +257,7 @@ export class Controls {
             p.yaw = pose.yaw;
             p.pitch = pose.pitch;
         }
-        this.flight = this.follow = null;
+        this.flight = this.follow = this.onarrive = null;
     }
 
     // Flies in a curve to a pose, or to what a function returns, which may move meanwhile
@@ -289,7 +289,12 @@ export class Controls {
             const sideways = 1 - (1 - s) ** 1.6;
             focus.lerpVectors(flight.from.focus, focus, sideways);
             goal.at.copy(focus).addScaledVector(lookAlong(goal.yaw, goal.pitch), -away);
-            if (flight.t === 1) this.flight = null;
+            if (flight.t === 1) {
+                this.flight = null;
+                const arrived = this.onarrive;
+                this.onarrive = null;
+                arrived?.();
+            }
         } else {
             this.keyboard(dt);
             if (this.follow) {
