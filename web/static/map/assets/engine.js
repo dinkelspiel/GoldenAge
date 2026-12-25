@@ -64,12 +64,12 @@ export class Engine {
         this.world = world;
         this.sky.show(world, this.terrain);
         if (!this.terrain.bounds) return;
-        const overview = this.controls.overview(this.terrain.bounds);
+        const overview = this.controls.overview(this.terrain.mainland);
         if (other) this.controls.set(pose ?? this.poses[world] ?? overview);
     }
 
     overview() {
-        if (this.terrain.bounds) this.controls.fly(this.controls.overview(this.terrain.bounds), undefined);
+        if (this.terrain.bounds) this.controls.fly(this.controls.overview(this.terrain.mainland), undefined);
     }
 
     // Flies to a player and stays with them until the camera is moved by hand

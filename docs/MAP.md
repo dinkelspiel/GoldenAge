@@ -153,6 +153,9 @@ loading and forgetting), `mesher.js` (worker: tile to triangles), `blocks.js` (t
 terrain and sky, copies it to a 2D canvas and gives the graphics memory and the workers back. It starts when the tile comes near the
 screen. Without WebGL or a world that is ready, the tile is just the link.
 
+**The overview** frames the largest piece of land only. A few chunks somebody visited 100,000 blocks away would otherwise make the rest a speck;
+they are still drawn and can be reached.
+
 The address of the page holds the view (`#world/x/y/z/yaw/pitch`), so a place can be shared as a link.
 
 ## Player messages

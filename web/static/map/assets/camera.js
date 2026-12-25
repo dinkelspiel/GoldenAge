@@ -221,7 +221,7 @@ export class Controls {
         if (zoom) this.zoom(Math.exp(zoom * 1.6 * dt));
     }
 
-    // The pose from which the whole world fits on the screen
+    // The pose from which all of the given bounds fits on the screen
     overview(bounds, yaw = 0) {
         const pitch = this.camera.aspect < 0.8 ? -1.15 : -0.98;
         const corners = [];
@@ -315,10 +315,10 @@ export class Controls {
         const { camera } = this;
         camera.position.copy(pose.at);
         camera.rotation.set(pose.pitch, -pose.yaw, 0, "YXZ");
-        const near = clamp(this.clearance(pose.at) * 0.15, 0.1, 60);
+        const near = clamp(this.clearance(pose.at) * 0.15, 0.1, 600);
         if (Math.abs(near - camera.near) > camera.near * 0.02) {
             camera.near = near;
-            camera.far = 40000;
+            camera.far = Math.max(40000, this.limit * 3); // a big world is seen from far away
             camera.updateProjectionMatrix();
         }
         camera.updateMatrixWorld();

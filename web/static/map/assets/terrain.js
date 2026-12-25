@@ -143,6 +143,37 @@ export class Terrain {
             }
         }
         this.bounds = this.roots.length ? bounds : null;
+        this.mainland = this.bounds && this.largest(bounds);
+    }
+
+    // The bounds of the largest piece of land. One player who went far away would otherwise make the whole world a speck
+    // in the overview. Pieces less than two tiles apart, 4096 blocks, belong together.
+    largest({ maxY }) {
+        const left = new Map(this.roots.map((r) => [keyOf(TOP, r.x, r.z), r]));
+        let best = [];
+        for (const [key, root] of left) {
+            left.delete(key);
+            const piece = [root];
+            for (const { x, z } of piece) {
+                for (let dx = -3; dx <= 3; dx++) {
+                    for (let dz = -3; dz <= 3; dz++) {
+                        const near = left.get(keyOf(TOP, x + dx, z + dz));
+                        if (near && left.delete(keyOf(TOP, x + dx, z + dz))) piece.push(near);
+                    }
+                }
+            }
+            if (piece.length > best.length) best = piece;
+        }
+        const inside = new Set(best.map((r) => keyOf(TOP, r.x, r.z)));
+        const land = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, maxY };
+        for (const { level, x, z } of this.manifest.values()) {
+            if (level !== 0 || !inside.has(keyOf(TOP, x >> TOP, z >> TOP))) continue;
+            land.minX = Math.min(land.minX, x * 64);
+            land.maxX = Math.max(land.maxX, x * 64 + 64);
+            land.minZ = Math.min(land.minZ, z * 64);
+            land.maxZ = Math.max(land.maxZ, z * 64 + 64);
+        }
+        return land;
     }
 
     clear() {
@@ -151,7 +182,7 @@ export class Terrain {
         for (const { job } of this.ready) job.cancelled = true;
         this.manifest = new Map();
         this.roots = [];
-        this.bounds = null;
+        this.bounds = this.mainland = null;
         this.drawn = [];
         this.complete = false;
     }
