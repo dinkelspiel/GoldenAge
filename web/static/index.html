@@ -148,11 +148,27 @@
                     aria-hidden="true"
                     class="absolute inset-0 size-full object-cover opacity-0 transition duration-700 ease-out group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                 ></canvas>
-                <div class="relative rounded-xl bg-tile px-5 py-4">
+                <div
+                    class="relative flex items-center gap-3 rounded-xl bg-tile px-5 py-4"
+                >
                     <h2 class="text-xl font-semibold tracking-tight">
                         World map
                     </h2>
-                    <p class="mt-1 text-muted">Explore the server in 3D</p>
+                    <svg
+                        class="size-5 stroke-muted transition-colors group-hover:stroke-ink"
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                    >
+                        <path d="M15 3h6v6M10 14 21 3" />
+                        <path
+                            d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
+                        />
+                    </svg>
                 </div>
             </a>
 
