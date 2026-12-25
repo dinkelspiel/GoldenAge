@@ -1,16 +1,22 @@
 package main
 
 import (
+	"crypto/subtle"
 	"database/sql"
+	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"os"
+	"runtime"
 	"strconv"
+	"strings"
 	"time"
 
 	serverdao "github.com/dinkelspiel/goldenage/web/dao/server"
 	statisticdao "github.com/dinkelspiel/goldenage/web/dao/statistic"
 	"github.com/dinkelspiel/goldenage/web/models"
+	"github.com/dinkelspiel/goldenage/web/worldmap"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	_ "github.com/go-sql-driver/mysql"
@@ -31,13 +37,26 @@ type PostStatisticBody struct {
 
 type Config struct {
 	DatabaseUrl string
+	Port        string
+	Map         worldmap.Config
 }
 
-func setupRouter(db *sql.DB) *gin.Engine {
+func setupRouter(db *sql.DB, worldMap *worldmap.Map) *gin.Engine {
 	// Disable Console Color
 	// gin.DisableConsoleColor()
-	r := gin.Default()
+	r := gin.New()
+	r.Use(gin.LoggerWithConfig(gin.LoggerConfig{
+		// One visit to the map asks for hundreds of tiles
+		Skip: func(c *gin.Context) bool {
+			return strings.Contains(c.Request.URL.Path, "/tiles/") && c.Writer.Status() == http.StatusOK
+		},
+	}), gin.Recovery())
 	r.StaticFile("/", "./static/index.html")
+
+	revalidate := func(c *gin.Context) { c.Header("Cache-Control", "no-cache") }
+	r.GET("/map", revalidate, func(c *gin.Context) { c.File("./static/map/index.html") })
+	r.Group("/map", revalidate).Static("/assets", "./static/map/assets")
+	worldMap.Register(r)
 
 	// Ping test
 	r.GET("/ping", func(c *gin.Context) {
@@ -208,8 +227,38 @@ func setupRouter(db *sql.DB) *gin.Engine {
 func LoadConfig() (*Config, error) {
 	cfg := &Config{
 		DatabaseUrl: os.Getenv("DATABASE_URL"),
+		Port:        envString("PORT", "8080"),
+		Map: worldmap.Config{
+			WorldDir:  os.Getenv("MAP_WORLD_DIR"),
+			NetherDir: os.Getenv("MAP_NETHER_DIR"),
+			CacheDir:  envString("MAP_CACHE_DIR", "./cache/map"),
+			ClientJar: os.Getenv("MAP_CLIENT_JAR"),
+		},
 	}
-	return cfg, nil
+	var err error
+	number := func(name string, fallback, low, high int) int {
+		value := os.Getenv(name)
+		if value == "" {
+			return fallback
+		}
+		n, e := strconv.Atoi(value)
+		if e != nil || n < low || n > high {
+			err = fmt.Errorf("%s must be a number from %d to %d", name, low, high)
+		}
+		return n
+	}
+	cfg.Map.ServerID = int64(number("MAP_SERVER_ID", 1, 1, math.MaxInt32))
+	cfg.Map.NetherCut = number("MAP_NETHER_CUT", 100, 1, 127)
+	cfg.Map.Workers = number("MAP_WORKERS", runtime.NumCPU(), 1, 256)
+	cfg.Map.Poll = time.Duration(number("MAP_POLL_SECONDS", 30, 1, 3600)) * time.Second
+	return cfg, err
+}
+
+func envString(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
 }
 
 func main() {
@@ -233,7 +282,18 @@ func main() {
 		return
 	}
 
-	r := setupRouter(db)
+	config.Map.Authorize = func(id int64, secret string) (bool, error) {
+		server, err := serverdao.GetServerById(db, id)
+		if err != nil {
+			return false, err
+		}
+		// Compared here because MySQL ignores case
+		return subtle.ConstantTimeCompare([]byte(server.Secret), []byte(secret)) == 1, nil
+	}
+	worldMap := worldmap.New(config.Map)
+	worldMap.Start()
+
+	r := setupRouter(db, worldMap)
 	r.Use(cors.New(cors.Config{
 		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept"},
@@ -243,6 +303,7 @@ func main() {
 		MaxAge:           12 * time.Hour,
 	}))
 
-	// Listen and Server in 0.0.0.0:8080
-	r.Run(":8080")
+	if err := r.Run(":" + config.Port); err != nil {
+		log.Fatal("Error starting server: ", err)
+	}
 }
