@@ -13,9 +13,12 @@
         />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <!-- Not blocking: scripts wait for stylesheets, and the map shouldn't wait for a font -->
         <link
             rel="stylesheet"
             href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&display=swap"
+            media="print"
+            onload="this.media = 'all'"
         />
         <link rel="stylesheet" href="/map/assets/map.css" />
         <script type="importmap">
