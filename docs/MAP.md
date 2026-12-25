@@ -87,8 +87,8 @@ would otherwise change hashes for nothing.
 |---|---|
 | `GET /map` | the page |
 | `GET /api/map` | JSON: worlds (`id`, `name`, `state`: `loading`, `ready`, `empty` or `error`, `progress`, bounds, spawn, `cut` height), whether textures exist |
-| `GET /api/map/{world}/manifest` | binary, gzip: every tile that exists: `u8 version, u32 count`, then per tile `u8 level, i16 x, i16 z, u8 minY, u8 maxY, u32 hash` |
-| `GET /api/map/{world}/tiles/{level}/{x}/{z}?v={hash}` | a tile; cached for ever when `v` is the current hash, else not cached |
+| `GET /api/map/worlds/{world}/manifest` | binary, gzip: every tile that exists: `u8 version, u32 count`, then per tile `u8 level, i16 x, i16 z, u8 minY, u8 maxY, u32 hash` |
+| `GET /api/map/worlds/{world}/tiles/{level}/{x}/{z}?v={hash}` | a tile; cached for ever when `v` is the current hash, else not cached |
 | `GET /api/map/textures/{terrain,sun,clouds,char}.png` | out of the client jar, 404 without it |
 
 The hash is the CRC-32 of the filtered tile content. A change underground doesn't alter it, and a tile whose hash is unchanged

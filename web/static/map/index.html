@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+        <title>Map · Pack.png SMP</title>
+        <meta name="description" content="The world of a beta 1.7.3 minecraft server on the iconic seed, in 3D" />
+        <meta name="color-scheme" content="dark" />
+        <meta name="theme-color" content="#0f0f0f" />
+        <link
+            rel="icon"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235fae3f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z'/%3E%3Cpath d='m3.3 7 8.7 5 8.7-5M12 22V12'/%3E%3C/svg%3E"
+        />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&display=swap"
+        />
+        <link rel="stylesheet" href="/map/assets/map.css" />
+        <script type="importmap">
+            {
+                "imports": {
+                    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+                    "alpinejs": "https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/module.esm.min.js"
+                }
+            }
+        </script>
+        <script type="module" src="/map/assets/app.js"></script>
+    </head>
+    <body x-data="map" @pointerup.window="release()" @pointercancel.window="release()" @blur.window="release()">
+        <canvas x-ref="canvas" tabindex="0" aria-label="The world in 3D. Move with W, A, S and D or the arrow keys."></canvas>
+
+        <div class="labels" x-ref="labels" x-show="!cover">
+            <template x-for="player in here" :key="player.name">
+                <button type="button" tabindex="-1" hidden :data-name="player.name" x-text="player.name" @click="visit(player)"></button>
+            </template>
+        </div>
+
+        <div class="bar first" x-show="!cover && !settled" x-cloak>
+            <i :style="{ transform: `scaleX(${share})` }"></i>
+        </div>
+
+        <section class="cover" x-show="cover" aria-live="polite">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+            </svg>
+            <template x-if="cover === 'loading'">
+                <h1>Loading the map</h1>
+            </template>
+            <template x-if="cover === 'building'">
+                <div style="display: contents">
+                    <h1>Reading the world</h1>
+                    <p>The site is preparing the map for the first time. It opens by itself when it's done.</p>
+                    <div class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(world.progress * 100)">
+                        <i :style="{ transform: `scaleX(${world.progress})` }"></i>
+                    </div>
+                </div>
+            </template>
+            <template x-if="cover === 'empty'">
+                <div style="display: contents">
+                    <h1>Nothing here yet</h1>
+                    <p>This world has no land yet. It appears here once somebody has explored some of it.</p>
+                </div>
+            </template>
+            <template x-if="cover === 'error'">
+                <div style="display: contents">
+                    <h1>This world can't be shown</h1>
+                    <p>The site can't read its files right now. It keeps trying, and the map opens when it works again.</p>
+                </div>
+            </template>
+            <template x-if="cover === 'unreachable'">
+                <div style="display: contents">
+                    <h1>The map can't be reached</h1>
+                    <p>The site doesn't answer, or you're offline. Trying again by itself.</p>
+                </div>
+            </template>
+            <template x-if="cover === 'unsupported'">
+                <div style="display: contents">
+                    <h1>Your browser can't draw the map</h1>
+                    <p>It needs WebGL 2. Turn on hardware acceleration in the browser's settings, or try another browser.</p>
+                </div>
+            </template>
+            <template x-if="cover === 'lost'">
+                <div style="display: contents">
+                    <h1>The graphics card dropped the map</h1>
+                    <p>This can happen when a device is short of memory. Your place is kept.</p>
+                    <button type="button" @click="location.reload()">Open it again</button>
+                </div>
+            </template>
+        </section>
+
+        <div class="over">
+            <div class="top">
+                <a class="panel home" href="/" aria-label="Pack.png SMP, home page">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                        <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+                    </svg>
+                    <span>Pack.png SMP</span>
+                </a>
+                <div class="panel switch" role="group" aria-label="World" x-show="phase === 'ready' && worlds.length > 1" x-cloak>
+                    <template x-for="w in worlds" :key="w.id">
+                        <button type="button" :aria-pressed="w.id === current" @click="w.id === current || go(w.id)" x-text="w.name"></button>
+                    </template>
+                </div>
+            </div>
+
+            <section class="panel people" :class="{ open: listed }" x-show="phase === 'ready'" x-cloak aria-label="Players">
+                <button type="button" @click="listed = !listed" :aria-expanded="listed">
+                    Online
+                    <span class="count" x-show="online" x-text="players.length"></span>
+                    <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                <ul x-show="listed && players.length">
+                    <template x-for="player in players" :key="player.name">
+                        <li>
+                            <button type="button" :disabled="!reachable(player)" :aria-pressed="following === player.name" @click="visit(player)">
+                                <span class="name" x-text="player.name"></span>
+                                <span class="where" x-text="elsewhere(player)"></span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+                <p x-show="listed && online && !players.length">Nobody to show right now.</p>
+                <p x-show="listed && online === false">The game server isn't connected.</p>
+                <p x-show="listed && online === null">Waiting for the connection.</p>
+            </section>
+
+            <div class="panel place" x-show="!cover && place" x-cloak x-text="place" title="Block coordinates: x, y, z"></div>
+
+            <div class="panel notice" role="status" x-show="phase === 'ready' && (live === 'lost' || (following && !cover))" x-cloak>
+                <template x-if="live === 'lost'">
+                    <span style="display: contents"><i class="spin"></i>Connection lost, reconnecting</span>
+                </template>
+                <template x-if="live !== 'lost' && following">
+                    <span style="display: contents"><span x-text="`Following ${following}`"></span><button type="button" @click="stop()">Stop</button></span>
+                </template>
+            </div>
+
+            <div class="panel tools" x-show="!cover" x-cloak>
+                <button type="button" aria-label="Zoom in" title="Zoom in" @pointerdown="hold('closer')" @keydown.enter="hold('closer')" @keyup="release()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+                <button type="button" aria-label="Zoom out" title="Zoom out" @pointerdown="hold('away')" @keydown.enter="hold('away')" @keyup="release()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+                </button>
+                <button type="button" aria-label="Show the whole world" title="Show the whole world" @click="overview()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" x-ref="needle"><path d="m12 3 5 17-5-4-5 4z" /></svg>
+                </button>
+                <button type="button" aria-label="How to move" title="How to move" @click="$refs.help.showModal()">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.2 2.7c-.8.4-1.2 1-1.2 1.8v.5M12 18h.01" /></svg>
+                </button>
+            </div>
+        </div>
+
+        <dialog x-ref="help" aria-labelledby="help" @click.self="$el.close()">
+            <header>
+                <h2 id="help">How to move</h2>
+                <button type="button" @click="$refs.help.close()">Close</button>
+            </header>
+            <table>
+                <thead>
+                    <tr><th></th><th>Mouse</th><th>Touch</th><th class="keys">Keys</th></tr>
+                </thead>
+                <tbody>
+                    <tr><th>Move</th><td>Drag</td><td>One finger</td><td class="keys">W A S D or arrows, Shift is faster</td></tr>
+                    <tr><th>Zoom</th><td>Scroll</td><td>Pinch</td><td class="keys">+ and −</td></tr>
+                    <tr><th>Turn</th><td>Right drag sideways</td><td>Twist two fingers</td><td class="keys">Q and E</td></tr>
+                    <tr><th>Tilt</th><td>Right drag up or down</td><td>Two fingers up or down</td><td class="keys">R and F</td></tr>
+                </tbody>
+            </table>
+            <p>Close to the ground you can look up at the sky. Players can hide from the map with /map hide in the game.</p>
+        </dialog>
+    </body>
+</html>

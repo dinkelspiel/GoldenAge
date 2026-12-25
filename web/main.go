@@ -248,7 +248,7 @@ func LoadConfig() (*Config, error) {
 		return n
 	}
 	cfg.Map.ServerID = int64(number("MAP_SERVER_ID", 1, 1, math.MaxInt32))
-	cfg.Map.NetherCut = number("MAP_NETHER_CUT", 100, 1, 127)
+	cfg.Map.NetherCut = number("MAP_NETHER_CUT", 64, 1, 127)
 	cfg.Map.Workers = number("MAP_WORKERS", runtime.NumCPU(), 1, 256)
 	cfg.Map.Poll = time.Duration(number("MAP_POLL_SECONDS", 30, 1, 3600)) * time.Second
 	return cfg, err
