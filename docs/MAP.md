@@ -149,6 +149,10 @@ loading and forgetting), `mesher.js` (worker: tile to triangles), `blocks.js` (t
   made in code, as in beta. Without the client jar every tile is a plain colour with a simple outline.
 - **Clouds and haze** fade away as the camera rises, so they never cover the world from above.
 
+**The home page** shows a still picture of the world in its map tile. `preview.js` draws one frame of the view in the tile's link with the same
+terrain and sky, copies it to a 2D canvas and gives the graphics memory and the workers back. It starts when the tile comes near the
+screen. Without WebGL or a world that is ready, the tile is just the link.
+
 The address of the page holds the view (`#world/x/y/z/yaw/pitch`), so a place can be shared as a link.
 
 ## Player messages

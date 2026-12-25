@@ -21,6 +21,13 @@
         />
         <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
         <script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
+        <script type="importmap">
+            {
+                "imports": {
+                    "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js"
+                }
+            }
+        </script>
         <style type="text/tailwindcss">
             @theme inline {
                 --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui,
@@ -131,6 +138,24 @@
                 </div>
             </section>
 
+            <!-- On phones the order keeps the two small tiles side by side -->
+            <a
+                id="map"
+                href="/map#overworld/-20/195/270/0/-29"
+                class="tile group order-1 col-span-2 flex h-80 items-end p-3 md:order-none md:col-span-12 md:h-96 md:p-4"
+            >
+                <canvas
+                    aria-hidden="true"
+                    class="absolute inset-0 size-full object-cover opacity-0 transition duration-700 ease-out group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                ></canvas>
+                <div class="relative rounded-xl bg-tile px-5 py-4">
+                    <h2 class="text-xl font-semibold tracking-tight">
+                        World map
+                    </h2>
+                    <p class="mt-1 text-muted">Explore the server in 3D</p>
+                </div>
+            </a>
+
             <section
                 class="tile flex flex-col justify-between gap-6 md:col-span-4 lg:col-span-3"
             >
@@ -148,7 +173,7 @@
                 </div>
             </section>
 
-            <section class="tile col-span-2 md:col-span-8 lg:col-span-9">
+            <section class="tile order-1 col-span-2 md:order-none md:col-span-8 lg:col-span-9">
                 <h2 class="text-xl font-semibold tracking-tight">
                     Past 48 hours
                 </h2>
@@ -156,7 +181,7 @@
                 <div id="playerChart" class="mt-6 h-64 w-full lg:h-72"></div>
             </section>
 
-            <section class="tile col-span-2 md:col-span-12">
+            <section class="tile order-1 col-span-2 md:order-none md:col-span-12">
                 <h2 class="text-xl font-semibold tracking-tight">Past year</h2>
                 <p class="mt-1 text-muted">Busiest hour of each week</p>
                 <div id="maxPlayerChart" class="mt-6 h-56 w-full lg:h-64"></div>
@@ -182,6 +207,30 @@
                     copyButton.textContent = "Copy address";
                 }, 2000);
             });
+
+            // Map: a picture of the world as it is now, taken when the tile
+            // comes near the screen
+            const map = document.getElementById("map");
+            new IntersectionObserver(
+                async ([entry], observer) => {
+                    if (!entry.isIntersecting) return;
+                    observer.disconnect();
+                    const canvas = map.querySelector("canvas");
+                    try {
+                        const { preview } = await import(
+                            "/map/assets/preview.js"
+                        );
+                        await preview(canvas, map.hash.slice(1));
+                        canvas.classList.remove("opacity-0");
+                    } catch (error) {
+                        // Without a picture only the link is left
+                        console.error("Failed drawing the map", error);
+                        canvas.remove();
+                        map.classList.remove("h-80", "md:h-96");
+                    }
+                },
+                { rootMargin: "300px" },
+            ).observe(map);
 
             // Statistics
             const API = "https://goldenage.keii.dev/api/servers/1/statistics";
