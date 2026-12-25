@@ -81,12 +81,14 @@ u8  aux[runs]
 Metadata keeps only the bits that change the look. Leaves waiting for a decay check, or the age of a cactus,
 would otherwise change hashes for nothing.
 
+Tile numbers are 16 bits, so land more than two million blocks out is left away.
+
 ## HTTP API
 
 | Path | |
 |---|---|
 | `GET /map` | the page |
-| `GET /api/map` | JSON: worlds (`id`, `name`, `state`: `loading`, `ready`, `empty` or `error`, `progress`, bounds, spawn, `cut` height), whether textures exist |
+| `GET /api/map` | JSON: worlds (`id`, `name`, `state`: `loading`, `ready`, `empty` or `error`, `progress`, `cut` height), whether textures exist |
 | `GET /api/map/worlds/{world}/manifest` | binary, gzip: every tile that exists: `u8 version, u32 count`, then per tile `u8 level, i16 x, i16 z, u8 minY, u8 maxY, u32 hash` |
 | `GET /api/map/worlds/{world}/tiles/{level}/{x}/{z}?v={hash}` | a tile; cached for ever when `v` is the current hash, else not cached |
 | `GET /api/map/textures/{terrain,sun,clouds,char}.png` | out of the client jar, 404 without it |
@@ -115,8 +117,9 @@ are rebuilt, and only tiles whose hash changed go on to the levels above, includ
 border, and to the browsers.
 
 **When things go wrong.** The tiles about to be replaced are listed in a journal first. If the process dies halfway, the
-next start rebuilds them and everything above them. A world folder that is missing or has no regions is an `error` or `empty`
-state and never deletes tiles.
+next start rebuilds them and everything above them. A world folder that is missing or has no regions never deletes
+tiles: the old ones stay on show, and only without any is the state `error` or `empty`. Changed tiles are remembered until they have been
+rebuilt, so an error at one poll only delays them.
 
 ## Drawing
 
@@ -193,8 +196,8 @@ Receive only; anything a browser sends beyond control frames closes the connecti
 {"type": "world", "world": "overworld", "state": "loading", "progress": 0.4}
 ```
 
-A tile entry with only three numbers means that the tile is gone. `online` is false while no plugin is connected; the list is then empty. The first `players` message comes
-right after connecting. After a reconnect the browser fetches the manifest again, since it may have missed changes.
+A tile entry with only three numbers means that the tile is gone. `online` is false while no plugin is connected; the list is then empty. Right after connecting
+come the state of every world and the first `players` message. After a reconnect the browser fetches the manifest again, since it may have missed changes.
 
 ## Running it
 
@@ -225,7 +228,7 @@ it, so lowering it shows more of what people built. A new value makes the nether
 **nginx.** Websockets need HTTP/1.1 and the upgrade headers, for both endpoints:
 
 ```nginx
-location /api/map/ {
+location /api/map {   # no slash at the end, or nginx redirects /api/map itself
     proxy_pass http://127.0.0.1:8080;
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;

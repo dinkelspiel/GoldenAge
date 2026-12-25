@@ -553,11 +553,23 @@ const SHAPES = {
     },
     53: (m, i) => stairs(m, i, L(4)), 67: (m, i) => stairs(m, i, L(16)),
     55: (m, i) => {
-        const has = (f) => isWire(i + STEP[f]) || ids[i + STEP[f] - 1] === 55 || (ids[i + STEP[f] + 1] === 55 && cls[i + 1] !== OPAQUE);
-        const x = has(EAST) || has(WEST), z = has(SOUTH) || has(NORTH);
-        const on = m > 0 ? "On" : "";
-        if (x === z) carpet(LAYER["wireCross" + on], 0);
-        else carpet(LAYER["wireLine" + on], x ? 0 : 1);
+        // Climbs a block with wire on top, unless something solid is above this one
+        const up = (f) => cls[i + 1] !== OPAQUE && cls[i + STEP[f]] === OPAQUE && ids[i + STEP[f] + 1] === 55;
+        const has = (f) => isWire(i + STEP[f]) || (cls[i + STEP[f]] !== OPAQUE && ids[i + STEP[f] - 1] === 55) || up(f);
+        const [e, w, s, n] = [EAST, WEST, SOUTH, NORTH].map(has);
+        const on = m > 0 ? "On" : "", line = LAYER["wireLine" + on];
+        if ((e || w) && !s && !n) carpet(line, 0);
+        else if ((s || n) && !e && !w) carpet(line, 1);
+        else {
+            // The arms that lead nowhere are cut off; without any neighbour all four stay
+            const alone = !e && !w && !s && !n;
+            const x0 = w || alone ? 0 : 5, x1 = e || alone ? 16 : 11, z0 = n || alone ? 0 : 5, z1 = s || alone ? 16 : 11;
+            quad(LAYER["wireCross" + on], 1, [x0, 1, z0, x0, z0], [x0, 1, z1, x0, z1], [x1, 1, z1, x1, z1], [x1, 1, z0, x1, z0]);
+        }
+        if (up(EAST)) quad(line, 1, [15, 0, 0, 0, 0], [15, 0, 16, 0, 16], [15, 17, 16, 16, 16], [15, 17, 0, 16, 0], true);
+        if (up(WEST)) quad(line, 1, [1, 0, 0, 0, 0], [1, 0, 16, 0, 16], [1, 17, 16, 16, 16], [1, 17, 0, 16, 0], true);
+        if (up(SOUTH)) quad(line, 1, [0, 0, 15, 0, 0], [16, 0, 15, 0, 16], [16, 17, 15, 16, 16], [0, 17, 15, 16, 0], true);
+        if (up(NORTH)) quad(line, 1, [0, 0, 1, 0, 0], [16, 0, 1, 0, 16], [16, 17, 1, 16, 16], [0, 17, 1, 16, 0], true);
     },
     59: (m) => {
         const t = L(88 + Math.min(7, m));

@@ -48,6 +48,7 @@ type pluginMessage struct {
 type hub struct {
 	serverID  int64
 	authorize func(int64, string) (bool, error)
+	greeting  func() []any // what a browser hears first, before the players
 	upgrader  websocket.Upgrader
 
 	mu       sync.Mutex
@@ -250,11 +251,15 @@ func (h *hub) broadcast(message any) {
 	}
 }
 
+func stateMessage(w *World) any {
+	info := w.info()
+	return map[string]any{"type": "world", "world": info.ID, "state": info.State, "progress": info.Progress}
+}
+
 // worldChanged tells the browsers about changed tiles, or without changes about the world's new state
 func (h *hub) worldChanged(w *World, changes []TileChange) {
 	if changes == nil {
-		info := w.info()
-		h.broadcast(map[string]any{"type": "world", "world": info.ID, "state": info.State, "progress": info.Progress})
+		h.broadcast(stateMessage(w))
 		return
 	}
 	const perMessage = 2000
@@ -291,6 +296,16 @@ func (h *hub) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	b.players = h.players
 	h.browsers[b] = true
 	h.mu.Unlock()
+	// The state may have changed since the page asked for it. Looked up after joining, so that no change falls in between.
+	if h.greeting != nil {
+		for _, m := range h.greeting() {
+			if data, err := json.Marshal(m); err == nil {
+				h.mu.Lock()
+				b.events = append(b.events, data)
+				h.mu.Unlock()
+			}
+		}
+	}
 	b.poke()
 	defer func() {
 		h.mu.Lock()

@@ -5,7 +5,7 @@ import { FRAMES, LAYER } from "./blocks.js";
 const TOP = 5;
 const MAX_QUADS = 1 << 16;
 const BYTES_PER_QUAD = 48;
-const keyOf = (level, x, z) => level * 0x1000000 + (x + 2048) * 4096 + (z + 2048);
+const keyOf = (level, x, z) => level * 2 ** 32 + (x + 32768) * 65536 + (z + 32768);
 
 const vertexShader = `
 precision highp float;

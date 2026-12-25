@@ -42,6 +42,7 @@ final class MapClient implements Runnable {
     private volatile WebSocket socket;
     /** So that an outage is logged once, not at every attempt. Network thread only. */
     private boolean reportedOutage;
+    private boolean reportedRefusal;
     private long delayMillis = MIN_DELAY_MILLIS;
 
     MapClient(URI uri, int serverId, String serverSecret, Logger logger) {
@@ -141,6 +142,7 @@ final class MapClient implements Runnable {
             if (welcomed) {
                 logger.info("Map connected to " + uri);
                 reportedOutage = false;
+                reportedRefusal = false;
                 delayMillis = MIN_DELAY_MILLIS;
                 code = session(ws);
             }
@@ -154,9 +156,12 @@ final class MapClient implements Runnable {
             return 0;
 
         if (code == REFUSED) {
-            logger.severe("The site refused the map connection (4401" + (siteError != null ? ": " + siteError : "")
+            // Once is enough: servers that aren't the map's keep the default settings and end up here too
+            if (!reportedRefusal)
+                logger.severe("The site refused the map connection (4401" + (siteError != null ? ": " + siteError : "")
                     + "). Check statistics.serverId and statistics.serverSecret, and that this is the map's server."
-                    + " Trying again in 5 minutes.");
+                    + " Trying again every 5 minutes.");
+            reportedRefusal = true;
             reportedOutage = true;
             return REFUSED_DELAY_MILLIS;
         }

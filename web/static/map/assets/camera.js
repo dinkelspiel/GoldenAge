@@ -10,9 +10,10 @@ export const lookAlong = (yaw, pitch) =>
 
 const KEYS = {
     KeyW: "forward", ArrowUp: "forward", KeyS: "back", ArrowDown: "back", KeyA: "left", ArrowLeft: "left", KeyD: "right",
-    ArrowRight: "right", KeyQ: "turnLeft", KeyE: "turnRight", KeyR: "tiltUp", KeyF: "tiltDown", Equal: "closer", NumpadAdd: "closer",
-    Minus: "away", NumpadSubtract: "away",
+    ArrowRight: "right", KeyQ: "turnLeft", KeyE: "turnRight", KeyR: "tiltUp", KeyF: "tiltDown",
 };
+// Letters go by their place on the keyboard, signs by what is printed on them
+const SIGNS = { "+": "closer", "=": "closer", "-": "away", "\u2212": "away" };
 
 export class Controls {
     constructor(camera, element, terrain) {
@@ -22,10 +23,9 @@ export class Controls {
         this.pose = { at: new THREE.Vector3(0, 200, 0), yaw: 0, pitch: -1 };
         this.goal = { at: this.pose.at.clone(), yaw: 0, pitch: -1 };
         this.pointers = new Map();
-        this.keys = new Set();
+        this.keys = new Map(); // key -> what it does
         this.held = new Set(); // directions held down on buttons in the interface
         this.pointer = null;
-        this.ray = new THREE.Raycaster();
         this.calm = matchMedia("(prefers-reduced-motion: reduce)");
         this.limit = 10000;
         this.onuser = () => {};
@@ -47,9 +47,10 @@ export class Controls {
         });
         on(window, "keydown", (e) => {
             if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, dialog[open]")) return;
-            if (!KEYS[e.code]) return;
+            const action = SIGNS[e.key] ?? KEYS[e.code];
+            if (!action) return;
             e.preventDefault();
-            this.keys.add(e.code);
+            this.keys.set(e.code, action);
             this.fast = e.shiftKey;
             this.user();
         });
@@ -207,7 +208,7 @@ export class Controls {
 
     keyboard(dt) {
         const pressed = new Set(this.held);
-        for (const code of this.keys) pressed.add(KEYS[code]);
+        for (const action of this.keys.values()) pressed.add(action);
         if (!pressed.size) return;
         const { goal } = this, has = (k) => (pressed.has(k) ? 1 : 0);
         const speed = clamp(this.clearance() * 1.1, 10, 4000) * (this.fast ? 3 : 1) * dt;

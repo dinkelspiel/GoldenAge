@@ -52,6 +52,8 @@ type regionFile struct {
 }
 
 // listRegions finds the region files of a world folder, which is either the region folder or its parent
+const maxRegion = 1 << 12
+
 func listRegions(dir string) (map[pos]regionFile, error) {
 	if info, err := os.Stat(filepath.Join(dir, "region")); err == nil && info.IsDir() {
 		dir = filepath.Join(dir, "region")
@@ -73,6 +75,10 @@ func listRegions(dir string) (map[pos]regionFile, error) {
 		x, errX := strconv.Atoi(m[1])
 		z, errZ := strconv.Atoi(m[2])
 		if errX != nil || errZ != nil || info.Size() < 2*sectorSize {
+			continue
+		}
+		// Tile numbers are 16 bits: two million blocks each way
+		if x < -maxRegion || x >= maxRegion || z < -maxRegion || z >= maxRegion {
 			continue
 		}
 		regions[pos{x, z}] = regionFile{filepath.Join(dir, entry.Name()), info.Size(), info.ModTime()}
@@ -281,35 +287,4 @@ func payloadCRC(body []byte) uint32 {
 		return crc
 	}
 	return 1 // 0 means that there is no chunk
-}
-
-// readSpawn returns the spawn point out of level.dat, and nothing else: the file also holds the seed
-func readSpawn(dir string) *[3]int {
-	f, err := os.Open(filepath.Join(dir, "level.dat"))
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
-	r, err := gzip.NewReader(f)
-	if err != nil {
-		return nil
-	}
-	raw, err := io.ReadAll(io.LimitReader(r, 16<<20))
-	if err != nil {
-		return nil
-	}
-	spawn, found := [3]int{}, 0
-	p := nbtReader{b: raw}
-	p.walk(func(name string, kind uint8, value []byte) {
-		for i, axis := range []string{"X", "Y", "Z"} {
-			if name == ".Data.Spawn"+axis && kind == 3 {
-				spawn[i] = int(int32(binary.BigEndian.Uint32(value)))
-				found++
-			}
-		}
-	})
-	if found != 3 {
-		return nil
-	}
-	return &spawn
 }

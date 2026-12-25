@@ -46,11 +46,11 @@ export class Sky {
                 varying vec2 at;
                 uniform sampler2D map;
                 void main() { gl_FragColor = texture2D(map, at); }`,
-            { map: { value: null } }, { depthTest: false, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+            { map: { value: null } }, { depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
         );
         this.sun.position.copy(SUN);
         this.sun.lookAt(0, 0, 0);
-        this.sun.renderOrder = -2;
+        this.sun.renderOrder = -2; // not marked transparent, or three would draw it after the ground
 
         this.clouds = new THREE.Mesh(
             new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),

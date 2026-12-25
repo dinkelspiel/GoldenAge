@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -68,11 +69,14 @@ type World struct {
 	mu       sync.RWMutex
 	state    State
 	progress float64
-	spawn    *[3]int
 	tiles    map[tileKey]tileInfo
 
-	idx    index // only used by the goroutine that runs the world
-	warned map[pos]bool
+	// The rest is only used by the goroutine that runs the world, and its workers
+	idx index
+	// Level 0 tiles whose chunks changed, until they have been rebuilt. The records are already up to date by then, so
+	// nothing else remembers them when something fails on the way.
+	pending map[tileKey]bool
+	warned  map[pos]bool
 	// How many rebuilds in a row could not read a chunk. One that is being written is fine a moment later.
 	damaged map[pos]int
 }
@@ -82,7 +86,7 @@ const damagedPolls = 10
 
 func NewWorld(id, name, dir, cache string, cut, workers int, notify func(*World, []TileChange)) *World {
 	return &World{ID: id, Name: name, dir: dir, cache: filepath.Join(cache, id), cut: cut, workers: max(1, workers),
-		notify: notify, state: StateLoading, tiles: map[tileKey]tileInfo{}, warned: map[pos]bool{}, damaged: map[pos]int{}}
+		notify: notify, state: StateLoading, tiles: map[tileKey]tileInfo{}, warned: map[pos]bool{}, damaged: map[pos]int{}, pending: map[tileKey]bool{}}
 }
 
 func (w *World) key() string {
@@ -99,10 +103,21 @@ func (w *World) ring() int {
 
 // Run loads or builds the tiles and then follows the changes until stop is closed
 func (w *World) Run(poll time.Duration, stop <-chan struct{}) {
+	problem := ""
 	for {
-		if err := w.Update(); err != nil {
-			log.Printf("map: %s: %v", w.ID, err)
-			w.setState(StateError, 0)
+		if err := w.Update(); err == nil {
+			problem = ""
+		} else {
+			if err.Error() != problem {
+				problem = err.Error()
+				log.Printf("map: %s: %v", w.ID, err)
+			}
+			// Tiles from before are still worth showing
+			if len(w.idx.Tiles) == 0 || len(w.idx.Regions) == 0 {
+				w.setState(StateError, 0)
+			} else {
+				w.setState(StateReady, 1)
+			}
 		}
 		select {
 		case <-stop:
@@ -138,11 +153,6 @@ func (w *World) Update() error {
 	if err != nil {
 		return err
 	}
-	w.mu.Lock()
-	if spawn := readSpawn(w.dir); spawn != nil {
-		w.spawn = spawn
-	}
-	w.mu.Unlock()
 	if len(files) == 0 {
 		// Could also be a volume that isn't mounted, so the tiles stay
 		if len(w.idx.Tiles) == 0 {
@@ -519,12 +529,11 @@ func scanRegion(f regionFile, record *regionRecord) ([]pos, error) {
 }
 
 func (w *World) follow(files map[pos]regionFile) error {
-	dirty := map[tileKey]bool{} // level 0
 	ring := w.ring()
 	mark := func(c pos) {
 		for x := floorDiv(c.X-ring, tileChunks); x <= floorDiv(c.X+ring, tileChunks); x++ {
 			for z := floorDiv(c.Z-ring, tileChunks); z <= floorDiv(c.Z+ring, tileChunks); z++ {
-				dirty[tileKey{0, x, z}] = true
+				w.pending[tileKey{0, x, z}] = true
 			}
 		}
 	}
@@ -536,10 +545,11 @@ func (w *World) follow(files map[pos]regionFile) error {
 	}
 	forced := len(journal) > 0
 	for _, k := range journal {
-		dirty[k] = true
+		w.pending[k] = true
 	}
 
 	touched := false
+	var problem error // with one region; the others go on
 	retry := map[*regionRecord]bool{}
 	for p, f := range files {
 		record := w.idx.Regions[p]
@@ -549,11 +559,12 @@ func (w *World) follow(files map[pos]regionFile) error {
 		} else if record.Size == f.size && record.MTime == f.mtime.UnixNano() {
 			continue
 		}
-		touched = true
 		changed, err := scanRegion(f, record)
 		if err != nil {
-			return err
+			problem = err
+			continue
 		}
+		touched = true
 		for _, l := range changed {
 			c := pos{p.X*regionChunks + l.X, p.Z*regionChunks + l.Z}
 			rec := &record.Chunks[l.X+l.Z*regionChunks]
@@ -597,13 +608,17 @@ func (w *World) follow(files map[pos]regionFile) error {
 		record.MTime = 0
 	}
 
-	if len(dirty) == 0 {
-		if touched {
-			return writeGob(w.indexPath(), &w.idx)
+	if len(w.pending) > 0 {
+		if err := w.rebuild(maps.Clone(w.pending), forced); err != nil {
+			return err
 		}
-		return nil
+		clear(w.pending)
+	} else if touched {
+		if err := writeGob(w.indexPath(), &w.idx); err != nil {
+			return err
+		}
 	}
-	return w.rebuild(dirty, forced)
+	return problem
 }
 
 // rebuild replaces the given level 0 tiles and everything above them that changes. With forced the levels above are rebuilt
@@ -637,7 +652,14 @@ func (w *World) rebuild(dirty map[tileKey]bool, forced bool) error {
 					read[p] = true
 					w.damaged[p]++
 				}
-				return w.damaged[p] > damagedPolls
+				if w.damaged[p] <= damagedPolls {
+					return false
+				}
+				// It is drawn as missing from now on, so it has to count as a change when it comes back as it was
+				if r := w.idx.Regions[pos{floorDiv(p.X, regionChunks), floorDiv(p.Z, regionChunks)}]; r != nil {
+					r.Chunks[p.X&(regionChunks-1)+(p.Z&(regionChunks-1))*regionChunks].Content = 0
+				}
+				return true
 			})
 			if errors.Is(err, errDamaged) {
 				// Keep the old tile and try again at the next poll

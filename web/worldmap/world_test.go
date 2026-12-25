@@ -285,6 +285,74 @@ func TestDamagedForGood(t *testing.T) {
 	check(t, tl, []want{{"next to a damaged chunk", 5, 63, 5, 2, true}})
 }
 
+// A chunk that was drawn as missing for a while and comes back as it was
+func TestRepairedChunkComesBack(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	world := flatWorld(square(0, 3)...).light()
+	world.save(t, dir, nil)
+	w := testMap(t, dir, 0)
+	update(t, w)
+	bad := map[pos][]byte{{1, 1}: {2, 1, 2, 3}}
+	world.set(5, 64, 5, chest) // a change next to it, which has to show in the end
+	world.light().save(t, dir, bad)
+	for range damagedPolls + 1 {
+		update(t, w)
+	}
+	tl, _ := w.loadTile(tileKey{0, 0, 0})
+	if got := tl.expand(20, 20)[0]; got.aux != auxVoid {
+		t.Fatal("the damaged chunk still shows", got)
+	}
+	world.save(t, dir, nil)
+	update(t, w)
+	tl, _ = w.loadTile(tileKey{0, 0, 0})
+	check(t, tl, []want{{"in the repaired chunk", 20, 63, 20, 2, true}, {"the change", 5, 64, 5, chest, true}})
+}
+
+// An error at one poll may delay a change, but not lose it
+func TestFailedPollLosesNothing(t *testing.T) {
+	t.Parallel()
+	for name, fail := range map[string]func(t *testing.T, dir string, w *World) (repair func()){
+		"unreadable region": func(t *testing.T, dir string, w *World) func() {
+			files, _ := listRegions(dir)
+			path := files[pos{1, 0}].path
+			now := time.Now().Add(time.Minute)
+			os.Chtimes(path, now, now)
+			os.Chmod(path, 0)
+			return func() { os.Chmod(path, 0o644) }
+		},
+		"unwritable cache": func(t *testing.T, dir string, w *World) func() {
+			os.Chmod(w.cache, 0o555)
+			return func() { os.Chmod(w.cache, 0o755) }
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if os.Getuid() == 0 {
+				t.Skip("root can read and write everything")
+			}
+			dir := t.TempDir()
+			world := flatWorld(append(square(0, 3), square(32, 33)...)...).light()
+			for _, p := range square(0, 1) {
+				world[pos{p.X + 32, p.Z}] = flatWorld(pos{p.X + 32, p.Z})[pos{p.X + 32, p.Z}]
+			}
+			world.light().save(t, dir, nil)
+			w := testMap(t, dir, 0)
+			update(t, w)
+			world.set(5, 64, 5, chest)
+			world.light().save(t, dir, nil)
+			repair := fail(t, dir, w)
+			err := w.Update()
+			repair()
+			if err == nil {
+				t.Fatal("the poll should have failed")
+			}
+			update(t, w)
+			tl, _ := w.loadTile(tileKey{0, 0, 0})
+			check(t, tl, []want{{"the change of the failed poll", 5, 64, 5, chest, true}})
+		})
+	}
+}
+
 func TestCrashDuringUpdate(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

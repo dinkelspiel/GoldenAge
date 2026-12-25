@@ -23,6 +23,7 @@ Alpine.data("map", () => ({
 
     async init() {
         const { world, pose } = this.address();
+        this.pose = pose;
         for (let pause = 1000; ; pause = Math.min(15000, pause * 1.6)) {
             try {
                 await this.survey();
@@ -43,10 +44,19 @@ Alpine.data("map", () => ({
         engine.onframe = (now) => this.frame(now);
         engine.controls.onuser = () => (this.following = null);
         engine.terrain.onmissing = () => this.refresh();
-        window.goldenageMap = engine; // for the console and the measuring script
+        window.goldenageMap = engine; // for the console
         this.phase = "ready";
         this.connect();
-        await this.go(this.worlds.some((w) => w.id === world) ? world : this.worlds[0]?.id, pose);
+        await this.go(this.worlds.some((w) => w.id === world) ? world : this.worlds[0]?.id);
+        addEventListener("hashchange", () => {
+            const { world, pose } = this.address();
+            this.pose = pose;
+            if (pose && world === engine.world) {
+                this.stop();
+                engine.controls.fly(pose);
+                this.pose = undefined;
+            } else if (this.worlds.some((w) => w.id === world)) this.go(world);
+        });
     },
 
     async survey() {
@@ -69,20 +79,24 @@ Alpine.data("map", () => ({
         return null;
     },
 
-    async go(id, pose) {
+    async go(id) {
         if (!id) return;
         this.current = id;
         this.settled = false;
         this.share = 0;
-        await this.open(pose);
+        await this.open();
     },
 
     // Fetches the list of tiles of the current world; tries again until it works
-    async open(pose) {
+    async open() {
         const id = this.current;
         for (let pause = 1000; this.current === id && this.world?.state === "ready"; pause = Math.min(15000, pause * 1.6)) {
             try {
-                await engine.show(id, pose);
+                // The view of a link waits until its world can be shown
+                await engine.show(id, this.pose);
+                if (engine.world !== id) return;
+                this.pose = undefined;
+                this.place_players();
                 return;
             } catch (e) {
                 console.warn("map:", e);
@@ -177,6 +191,13 @@ Alpine.data("map", () => ({
     overview() {
         this.stop();
         engine.overview();
+    },
+
+    // One step, for keyboards and screen readers. A pointer holds the button down instead.
+    zoom(factor) {
+        this.stop();
+        engine.controls.user();
+        engine.controls.zoom(factor);
     },
 
     hold(direction) {

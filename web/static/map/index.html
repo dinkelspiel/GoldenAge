@@ -143,10 +143,10 @@
             </div>
 
             <div class="panel tools" x-show="!cover" x-cloak>
-                <button type="button" aria-label="Zoom in" title="Zoom in" @pointerdown="hold('closer')" @keydown.enter="hold('closer')" @keyup="release()">
+                <button type="button" aria-label="Zoom in" title="Zoom in" @pointerdown="hold('closer')" @click="$event.detail || zoom(0.5)">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 </button>
-                <button type="button" aria-label="Zoom out" title="Zoom out" @pointerdown="hold('away')" @keydown.enter="hold('away')" @keyup="release()">
+                <button type="button" aria-label="Zoom out" title="Zoom out" @pointerdown="hold('away')" @click="$event.detail || zoom(2)">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
                 </button>
                 <button type="button" aria-label="Show the whole world" title="Show the whole world" @click="overview()">

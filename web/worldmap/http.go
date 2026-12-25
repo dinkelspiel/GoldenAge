@@ -47,6 +47,13 @@ func New(c Config) *Map {
 	if c.NetherDir != "" {
 		m.worlds = append(m.worlds, NewWorld("nether", "Nether", c.NetherDir, c.CacheDir, c.NetherCut, c.Workers, notify))
 	}
+	m.hub.greeting = func() []any {
+		var states []any
+		for _, w := range m.worlds {
+			states = append(states, stateMessage(w))
+		}
+		return states
+	}
 	return m
 }
 
@@ -81,14 +88,13 @@ type worldInfo struct {
 	Name     string  `json:"name"`
 	State    State   `json:"state"`
 	Progress float64 `json:"progress"`
-	Spawn    *[3]int `json:"spawn,omitempty"`
 	Cut      int     `json:"cut,omitempty"`
 }
 
 func (w *World) info() worldInfo {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
-	return worldInfo{w.ID, w.Name, w.state, w.progress, w.spawn, w.cut}
+	return worldInfo{w.ID, w.Name, w.state, w.progress, w.cut}
 }
 
 func (m *Map) getInfo(c *gin.Context) {
