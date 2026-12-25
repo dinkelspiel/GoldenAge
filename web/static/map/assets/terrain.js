@@ -52,6 +52,7 @@ export class Terrain {
         this.gl = renderer.getContext();
         this.budget = budget;
         this.group = new THREE.Group();
+        this.group.updateMatrixWorld = () => {}; // tiles never move, and there are many
         scene.add(this.group);
         this.uniforms = {
             atlas: { value: atlas }, frame: { value: 0 }, fogColour: { value: new THREE.Color() }, fogDensity: { value: 0 },
@@ -147,7 +148,7 @@ export class Terrain {
     clear() {
         for (const [key, tile] of this.tiles) this.drop(key, tile);
         for (const job of this.waiting.values()) job.cancelled = true;
-        this.ready = [];
+        for (const { job } of this.ready) job.cancelled = true;
         this.manifest = new Map();
         this.roots = [];
         this.bounds = null;
@@ -159,7 +160,10 @@ export class Terrain {
         worker.busy--;
         const job = this.waiting.get(data.id);
         this.waiting.delete(data.id);
-        if (job.cancelled) return;
+        if (job.cancelled) {
+            if (!data.error) this.giveBack(worker, data);
+            return;
+        }
         if (data.error) {
             job.entry.loading = false;
             const tries = (this.failed.get(job.key)?.tries ?? 0) + 1;
@@ -168,24 +172,30 @@ export class Terrain {
             return;
         }
         this.downloaded += data.size;
-        this.ready.push({ job, data });
+        this.ready.push({ job, data, worker });
+    }
+
+    giveBack(worker, { solid, clear }) {
+        worker.postMessage({ back: [solid.data, clear.data] }, [solid.data.buffer, clear.data.buffer]);
     }
 
     // Hands meshes to the graphics card, a few megabytes per frame so that it doesn't stutter
     upload() {
         let room = 4e6;
         while (this.ready.length && room > 0) {
-            const { job, data } = this.ready.shift();
-            if (job.cancelled) continue;
+            const { job, data, worker } = this.ready.shift();
             const { entry, key } = job;
             entry.loading = false;
-            const now = this.manifest.get(key);
-            if (!now) continue;
+            if (job.cancelled || !this.manifest.has(key)) {
+                this.giveBack(worker, data);
+                continue;
+            }
             const old = this.tiles.get(key);
             if (old) this.drop(key, old);
             const tile = { entry, hash: job.hash, tops: data.tops, meshes: [], buffers: [], bytes: 0, used: this.now };
             this.build(tile, data.solid, "solid");
             this.build(tile, data.clear, "clear");
+            this.giveBack(worker, data);
             this.tiles.set(key, tile);
             this.failed.delete(key);
             this.bytes += tile.bytes;
@@ -193,14 +203,14 @@ export class Terrain {
         }
     }
 
-    build(tile, vertices, kind) {
+    build(tile, { data, length }, kind) {
         const { gl } = this, { level, x, z, maxY } = tile.entry, cell = 1 << level;
-        const quads = vertices.length / 12;
+        const quads = length / 12;
         for (let from = 0; from < quads; from += MAX_QUADS) {
             const count = Math.min(MAX_QUADS, quads - from);
             const buffer = gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-            gl.bufferData(gl.ARRAY_BUFFER, vertices.subarray(from * 12, (from + count) * 12), gl.STATIC_DRAW);
+            gl.bufferData(gl.ARRAY_BUFFER, data.subarray(from * 12, (from + count) * 12), gl.STATIC_DRAW);
             gl.bindBuffer(gl.ARRAY_BUFFER, null);
             const geometry = new THREE.BufferGeometry();
             geometry.setAttribute("data", new THREE.GLBufferAttribute(buffer, gl.UNSIGNED_INT, 3, 4, count * 4));
@@ -211,6 +221,7 @@ export class Terrain {
             mesh.position.set(x * 64 * cell, 0, z * 64 * cell);
             mesh.scale.set(cell / 16, 1 / 16, cell / 16);
             mesh.updateMatrix();
+            mesh.matrixWorld.copy(mesh.matrix);
             mesh.matrixAutoUpdate = mesh.frustumCulled = mesh.visible = false;
             mesh.renderOrder = kind === "clear" ? 2 : 0;
             this.group.add(mesh);
@@ -331,11 +342,14 @@ export class Terrain {
     }
 
     evict() {
+        if (this.now < (this.swept ?? 0) + 250 && this.bytes < this.budget) return;
+        this.swept = this.now;
+        const room = this.bytes > this.budget ? this.budget * 0.95 : this.budget;
         const old = [];
         for (const [key, tile] of this.tiles) if (tile.used !== this.now && !tile.shown) old.push([key, tile]);
         old.sort((a, b) => a[1].used - b[1].used);
         for (const [key, tile] of old) {
-            if (this.bytes < this.budget && this.now - tile.used < 60000) break;
+            if (this.bytes < room && this.now - tile.used < 60000) break;
             this.drop(key, tile);
         }
         // What is on the screen alone is too much: settle for less detail

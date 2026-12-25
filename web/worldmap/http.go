@@ -192,6 +192,7 @@ func sendGzip(c *gin.Context, data []byte) {
 	c.Header("Vary", "Accept-Encoding")
 	if strings.Contains(c.GetHeader("Accept-Encoding"), "gzip") {
 		c.Header("Content-Encoding", "gzip")
+		c.Header("Content-Length", strconv.Itoa(len(data)))
 		c.Data(http.StatusOK, "application/octet-stream", data)
 		return
 	}

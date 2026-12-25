@@ -14,7 +14,7 @@ export class Engine {
     }
 
     constructor(canvas, textures, atlas) {
-        const small = Math.min(screen.width, screen.height) < 700;
+        const small = matchMedia("(pointer: coarse)").matches; // phones and tablets
         this.canvas = canvas;
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
         this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;

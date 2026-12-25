@@ -19,7 +19,7 @@ let found = [];
 
 class Quads {
     constructor() {
-        this.data = new Uint32Array(3 * 4 * 4096);
+        this.data = new Uint32Array(1 << 18);
         this.n = 0;
     }
     // Positions in sixteenths of a cell (x, z) and of a block (y)
@@ -33,12 +33,15 @@ class Quads {
         this.data[this.n++] = y | (Math.max(0, Math.min(255, Math.round(shade * 255))) << 12);
         this.data[this.n++] = (u & 0xffff) | ((v & 0xffff) << 16);
     }
+    // Gives the buffer away; the page sends it back when it is done, so that nothing piles up to be collected
     take() {
-        const out = this.data.slice(0, this.n);
+        const out = { data: this.data, length: this.n };
+        this.data = spare.pop() ?? new Uint32Array(1 << 18);
         this.n = 0;
         return out;
     }
 }
+const spare = [];
 const solid = new Quads(), clear = new Quads();
 
 function decode(raw) {
@@ -720,21 +723,27 @@ async function load({ url, level, x, z, nether }) {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const raw = new Uint8Array(await response.arrayBuffer());
+    const size = Number(response.headers?.get("content-length")) || raw.length; // compressed, if the server says
     decode(raw);
+    raw.buffer.transfer?.(0); // lets go of it now; collecting it can take the browser hundreds of megabytes
     const [low, high] = classify(level);
     if (high >= low) {
         cubes(level, low, high, L(nether ? 103 : 1));
         fluids(level, low, high);
         shapes(level, x, z);
     }
-    return { solid: solid.take(), clear: clear.take(), tops: tops(), size: raw.length };
+    return { solid: solid.take(), clear: clear.take(), tops: tops(), size };
 }
 
 // Everything after the download happens in one go, so downloads can overlap although the arrays above are shared
 self.onmessage = async ({ data }) => {
+    if (data.back) {
+        if (spare.length < 12) spare.push(...data.back);
+        return;
+    }
     try {
         const r = await load(data);
-        self.postMessage({ id: data.id, ...r }, [r.solid.buffer, r.clear.buffer, r.tops.buffer]);
+        self.postMessage({ id: data.id, ...r }, [r.solid.data.buffer, r.clear.data.buffer, r.tops.buffer]);
     } catch (e) {
         solid.n = clear.n = 0;
         self.postMessage({ id: data.id, error: String(e?.message ?? e) });
