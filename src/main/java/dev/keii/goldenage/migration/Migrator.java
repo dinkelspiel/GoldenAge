@@ -13,6 +13,7 @@ import dev.keii.goldenage.migration.migrations.V0002_CreateLogins;
 import dev.keii.goldenage.migration.migrations.V0003_CreateUserNames;
 import dev.keii.goldenage.migration.migrations.V0004_CreateWorlds;
 import dev.keii.goldenage.migration.migrations.V0005_CreateTransactions;
+import dev.keii.goldenage.migration.migrations.V0006_CreateMapHidden;
 import dev.keii.goldenage.utils.DatabaseUtility;
 
 public class Migrator {
@@ -29,6 +30,7 @@ public class Migrator {
         migrations.add(new V0003_CreateUserNames(this));
         migrations.add(new V0004_CreateWorlds(this));
         migrations.add(new V0005_CreateTransactions(this));
+        migrations.add(new V0006_CreateMapHidden(this));
     }
 
     public void setupMigrationsTable() throws SQLException {

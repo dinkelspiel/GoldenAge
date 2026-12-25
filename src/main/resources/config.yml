@@ -12,6 +12,12 @@ statistics:
   remote: "https://goldenage.keii.dev"
   serverId: -1
   serverSecret: ""
+map:
+  # Live world map. Uses statistics.serverId and statistics.serverSecret.
+  enabled: true
+  # Empty means statistics.remote
+  remote: ""
+  interval-ticks: 5
 betaprotect:
   enabled: true
   commands:
@@ -31,6 +37,12 @@ commands:
     success-now: "§e${player} was seen now."
     success-online: "§e${player} is online."
     enabled: true
+  map:
+    status-shown: "§eYou are shown on the map. Use /map hide to disappear."
+    status-hidden: "§eYou are hidden from the map. Use /map show to appear."
+    now-shown: "§eYou are now shown on the map."
+    now-hidden: "§eYou are now hidden from the map."
+    players-only: "§cOnly players can use this command."
   history:
     no-user: "§cUser was not found"
     player-title: "§eLogin history for ${player}"

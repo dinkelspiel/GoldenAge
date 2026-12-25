@@ -4,13 +4,17 @@ import dev.keii.goldenage.betaprotect.BetaProtect;
 import dev.keii.goldenage.commands.DatabaseCommand;
 import dev.keii.goldenage.commands.HistoryCommand;
 import dev.keii.goldenage.commands.ListCommand;
+import dev.keii.goldenage.commands.MapCommand;
 import dev.keii.goldenage.commands.SeenCommand;
 import dev.keii.goldenage.config.Config;
 import dev.keii.goldenage.config.ConfigLoader;
 import dev.keii.goldenage.config.Env;
 import dev.keii.goldenage.dao.WorldDao;
 import dev.keii.goldenage.listeners.PlayerJoinListener;
+import dev.keii.goldenage.map.HiddenPlayers;
+import dev.keii.goldenage.map.MapService;
 import dev.keii.goldenage.migration.Migrator;
+import dev.keii.goldenage.statistics.AnonymousStatistics;
 import dev.keii.goldenage.statistics.Statistics;
 import dev.keii.goldenage.utils.DatabaseUtility;
 import dev.keii.goldenage.utils.Logger;
@@ -40,6 +44,8 @@ public class GoldenAge extends JavaPlugin {
 
     @Getter
     private Statistics statistics;
+
+    private MapService mapService;
 
     @SneakyThrows
     public boolean setupConfig() {
@@ -160,7 +166,14 @@ public class GoldenAge extends JavaPlugin {
         pm.registerEvents(new PlayerJoinListener(this), this);
 
         if (config.getStatistics().isEnabled()) {
-            this.statistics = new Statistics(this, config.getStatistics().getRemote(), config.getStatistics().getServerId(), config.getStatistics().getServerSecret());
+            String remote = config.getStatistics().getRemote();
+            Integer serverId = config.getStatistics().getServerId();
+            String serverSecret = config.getStatistics().getServerSecret();
+            if (serverId == null || serverSecret == null) {
+                this.statistics = new AnonymousStatistics(this, remote);
+            } else {
+                this.statistics = new Statistics(this, remote, serverId, serverSecret);
+            }
             statistics.beginScheduler();
             GoldenAge.getLogger().info("Statistics has been enabled!");
         }
@@ -172,11 +185,20 @@ public class GoldenAge extends JavaPlugin {
             GoldenAge.getLogger().info("BetaProtect has been enabled!");
         }
 
+        // The choice can be made even while the map itself is off
+        HiddenPlayers hiddenPlayers = new HiddenPlayers(this.getDatabaseUtility());
+        this.mapService = new MapService(this, hiddenPlayers);
+        this.getCommand("map").setExecutor(new MapCommand(this, hiddenPlayers, this.mapService));
+        this.mapService.start();
+
         GoldenAge.getLogger().info("GoldenAge has been enabled!");
     }
 
     @Override
     public void onDisable() {
+        if (this.mapService != null)
+            this.mapService.stop();
+
         if (this.databaseUtility != null)
             this.databaseUtility.closeConnection();
 

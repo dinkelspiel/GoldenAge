@@ -23,6 +23,9 @@ public class Config {
     @Getter
     private BetaProtectConfig betaProtect;
 
+    @Getter
+    private MapConfig map;
+
     private final Configuration configuration;
 
     public Config(Configuration configuration) {
@@ -33,6 +36,7 @@ public class Config {
         this.formatters = new FormattersConfig(configuration);
         this.statistics = new StatisticsConfig(configuration);
         this.betaProtect = new BetaProtectConfig(configuration);
+        this.map = new MapConfig(configuration);
     }
 
     public Env getEnv() {
